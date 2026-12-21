@@ -79,7 +79,7 @@
       <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
         <div class="bg-[#08291c] border border-[#185e43] rounded-full py-1 px-2 text-center truncate" id="live-clock">--:--:--</div>
         <div class="bg-[#08291c] border border-[#185e43] rounded-full py-1 px-2 text-center truncate" id="live-date">--/--/----</div>
-        <button onclick="goMore('supabase')" class="bg-[#08291c] border border-[#185e43] rounded-full py-1 px-2 text-center text-[#34d399] truncate" id="cloud-pill">Local Mode</button>
+        <button onclick="toast('Offline mode · data stays on this device')" class="bg-[#08291c] border border-[#185e43] rounded-full py-1 px-2 text-center text-[#34d399] truncate" id="cloud-pill">Local Mode</button>
       </div>
 
       <div class="flex items-center gap-1.5 overflow-x-auto pill-scroll">
@@ -132,7 +132,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-black text-[#f4c430]" data-i="billingTitle">QR &amp; Barcode Billing</h2>
-            <p class="text-[10.5px] text-emerald-200">2s cooldown + Mobile &amp; Supabase scan sync</p>
+            <p class="text-[10.5px] text-emerald-200">2s cooldown + Mobile scan</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button onclick="startCam('bill')" id="btn-cam-bill" class="btn-mint px-2.5 py-1.5 text-[11px]">Camera Scan</button>
