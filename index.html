@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icons/app-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/app-icon.svg">
-  <title>SmartRetail Pro - Multi-Business POS</title>
+  <title>Smart POS</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -64,7 +64,7 @@
             <input id="admin-avatar-input" type="file" accept="image/*" class="hidden">
           </div>
           <div class="min-w-0">
-            <div id="hdr-app-name" class="text-[9px] font-extrabold tracking-wide text-emerald-300 truncate">SMARTRETAIL POS</div>
+            <div id="hdr-app-name" class="text-[9px] font-extrabold tracking-wide text-emerald-300 truncate">SMART POS</div>
             <h1 id="hdr-biz-name" class="text-[15px] font-black text-[#f4c430] truncate leading-tight">SMART RETAIL MART</h1>
             <p id="hdr-biz-tagline" class="text-[10.5px] text-emerald-200 truncate italic">Har Saman Mein Bharosa, Har Bill Mein Bachat</p>
             <div class="text-[9.5px] font-bold text-[#34d399] truncate">ADMIN: KUL PRASAD ACHARYA | Local Device</div>
@@ -512,7 +512,7 @@
     function render(){
       applyLang();
       const b=biz();
-      document.getElementById('hdr-app-name').textContent=state.appName||'SmartRetail POS';
+      document.getElementById('hdr-app-name').textContent=state.appName||'Smart POS';
       document.title=state.appName||'SmartRetail POS';
       document.getElementById('hdr-biz-name').textContent=b.name;
       document.getElementById('hdr-biz-tagline').textContent=b.tagline;
@@ -798,7 +798,7 @@
       document.getElementById('rep-rev').textContent=fmt(rev); document.getElementById('rep-cogs').textContent=fmt(cogs); document.getElementById('rep-profit').textContent=fmt(rev-cogs); document.getElementById('rep-udhar').textContent=fmt(b.customers.reduce((s,c)=>s+(c.udhar||0),0));
     }
     function renderShopSettings(){const b=biz();document.getElementById('set-app-name').value=state.appName||'SmartRetail POS';document.getElementById('set-shop-name').value=b.name||'';document.getElementById('set-shop-tag').value=b.tagline||'';document.getElementById('set-shop-phone').value=b.phone||'';document.getElementById('set-shop-address').value=b.address||'';document.getElementById('storage-engine').textContent=localDb?'IndexedDB + localStorage backup':'localStorage fallback';}
-    function saveShopSettings(){const b=biz();state.appName=document.getElementById('set-app-name').value.trim()||'SmartRetail POS';document.title=state.appName;b.name=document.getElementById('set-shop-name').value.trim()||b.name;b.tagline=document.getElementById('set-shop-tag').value.trim();b.phone=document.getElementById('set-shop-phone').value.trim();b.address=document.getElementById('set-shop-address').value.trim();save();render();renderShopSettings();toast('Shop and bill details saved');}
+    function saveShopSettings(){const b=biz();state.appName=document.getElementById('set-app-name').value.trim()||'Smart POS';document.title=state.appName;b.name=document.getElementById('set-shop-name').value.trim()||b.name;b.tagline=document.getElementById('set-shop-tag').value.trim();b.phone=document.getElementById('set-shop-phone').value.trim();b.address=document.getElementById('set-shop-address').value.trim();save();render();renderShopSettings();toast('Shop and bill details saved');}
     function renderEsewa(){ const b=biz(); document.getElementById('es-merch').value=b.esewaMerchant||''; document.getElementById('es-id').value=b.esewaId||''; if(b.esewaQr){ const i=document.getElementById('es-img'); i.src=b.esewaQr; i.classList.remove('hidden'); } }
     function saveEsewa(){ const b=biz(); b.esewaMerchant=document.getElementById('es-merch').value; b.esewaId=document.getElementById('es-id').value; save(); toast('Saved'); }
     document.getElementById('es-file').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; compressImage(f,420,u=>{ biz().esewaQr=u; save(); renderEsewa(); }); });
