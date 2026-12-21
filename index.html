@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SmartRetail Pro - Multi-Business POS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding-bottom: 84px;
+      font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+      background: radial-gradient(circle at top, #0d3f2c 0%, #051d14 62%);
+      color: #ecfdf5; min-height: 100vh; overflow-x: hidden;
+    }
+    .card-3d {
+      background: linear-gradient(160deg, #0d3e2b 0%, #08291c 100%);
+      border: 1px solid #185e43; border-radius: 14px;
+      box-shadow: 0 8px 20px -10px rgba(0,0,0,0.75), inset 0 1px 0 rgba(52,211,153,0.12);
+    }
+    .btn-gold { background: linear-gradient(180deg, #f4c430 0%, #eab308 100%); color: #062217; font-weight: 800; border-radius: 11px; border: 1px solid #fde047; }
+    .btn-mint { background: linear-gradient(180deg, #34d399 0%, #10b981 100%); color: #052216; font-weight: 800; border-radius: 11px; border: 1px solid #6ee7b7; }
+    .btn-dark { background: #072619; color: #d1fae5; border: 1px solid #185e43; border-radius: 11px; font-weight: 600; }
+    .btn-danger { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); border-radius: 11px; font-weight: 700; }
+    .inp { width: 100%; background: #04160f; border: 1px solid #185e43; color: #ecfdf5; border-radius: 11px; padding: 8px 11px; font-size: 12.5px; outline: none; }
+    .inp:focus { border-color: #f4c430; }
+    .pill-scroll::-webkit-scrollbar { display: none; }
+    .order-new { background: linear-gradient(150deg, #1d300d 0%, #0b3321 100%); border: 2px solid #f4c430; border-radius: 14px; }
+    .order-assigned { background: linear-gradient(150deg, #0b3438 0%, #092c22 100%); border: 2px solid #2dd4bf; border-radius: 14px; }
+    .order-delivered { background: linear-gradient(150deg, #0c3d29 0%, #062216 100%); border: 2px solid #34d399; border-radius: 14px; }
+    .order-custom { background: linear-gradient(150deg, #153142 0%, #09291e 100%); border: 2px solid #38bdf8; border-radius: 14px; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; background: rgba(5,29,20,0.97); border-top: 1px solid #185e43; backdrop-filter: blur(10px); }
+    .nav-item.active { color: #f4c430; background: rgba(244,196,48,0.14); }
+    .nav-item { color: #a7f3d0; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area { position: fixed; left: 0; top: 0; width: 80mm; background: #fff; color: #000; padding: 8px; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="sticky top-0 z-30 border-b border-[#185e43]" style="background:rgba(5,29,20,0.96);backdrop-filter:blur(10px);">
+    <div class="max-w-4xl mx-auto px-3 pt-2 pb-1.5 space-y-1.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1 pr-1">
+          <div class="relative shrink-0">
+            <div class="w-11 h-11 rounded-full border-2 border-[#f4c430] bg-[#0c3827] flex items-center justify-center overflow-hidden">
+              <span id="admin-avatar-text" class="text-sm font-black text-[#f4c430]">KP</span>
+              <img id="admin-avatar-img" src="" alt="Admin" class="w-full h-full object-cover hidden">
+            </div>
+            <label for="admin-avatar-input" class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#f4c430] text-[#062217] flex items-center justify-center cursor-pointer text-[10px] font-black">+</label>
+            <input id="admin-avatar-input" type="file" accept="image/*" class="hidden">
+          </div>
+          <div class="min-w-0">
+            <h1 id="hdr-biz-name" class="text-[15px] font-black text-[#f4c430] truncate leading-tight">SMART RETAIL MART</h1>
+            <p id="hdr-biz-tagline" class="text-[10.5px] text-emerald-200 truncate italic">Har Saman Mein Bharosa, Har Bill Mein Bachat</p>
+            <div class="text-[9.5px] font-bold text-[#34d399] truncate">ADMIN: KUL PRASAD ACHARYA | Online</div>
+          </div>
+        </div>
+        <div class="shrink-0 flex items-center bg-[#08291c] border border-[#185e43] rounded-xl p-0.5 text-[10px] font-extrabold">
+          <button onclick="setLang('en')" id="lang-en" class="px-2 py-1 rounded-lg">EN</button>
+          <button onclick="setLang('hi')" id="lang-hi" class="px-2 py-1 rounded-lg">HI</button>
+          <button onclick="setLang('ne')" id="lang-ne" class="px-2 py-1 rounded-lg">NE</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
+        <div class="bg-[#08291c] border border-[#185e43] rounded-full py-1 px-2 text-center truncate" id="live-clock">--:--:--</div>
+        <div class="bg-[#08291c] border border-[#185e43] rounded-full py-1 px-2 text-center truncate" id="live-date">--/--/----</div>
+        <button onclick="goMore('supabase')" class="bg-[#08291c] border border-[#185e43] rounded-full py-1 px-2 text-center text-[#34d399] truncate" id="cloud-pill">Local Mode</button>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto pill-scroll">
+        <div id="biz-pills" class="flex items-center gap-1.5 shrink-0"></div>
+        <button onclick="openModal('modal-biz')" class="shrink-0 px-2.5 py-1 rounded-xl bg-[#08291c] border border-dashed border-[#f4c430] text-[#f4c430] text-[10.5px] font-extrabold">+ Biz</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-1.5 rounded-full bg-[#f4c430] text-[#062217] text-xs font-black shadow-xl"></div>
+
+  <main class="max-w-4xl mx-auto px-3 pt-3 space-y-3">
+    <!-- HOME -->
+    <section id="view-home" class="view space-y-3">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="card-3d p-3"><div class="text-[10.5px] text-emerald-200" data-i="todaySales">Today's Sales</div><div id="kpi-sales" class="text-lg font-black text-[#f4c430] mt-0.5">Rs 0</div></div>
+        <div class="card-3d p-3"><div class="text-[10.5px] text-emerald-200" data-i="totalOrders">Total Orders</div><div id="kpi-orders" class="text-lg font-black text-white mt-0.5">0</div></div>
+        <div class="card-3d p-3"><div class="text-[10.5px] text-emerald-200" data-i="pending">Needs Porter</div><div id="kpi-pending" class="text-lg font-black text-[#f4c430] mt-0.5">0</div></div>
+        <div class="card-3d p-3"><div class="text-[10.5px] text-emerald-200" data-i="stockValue">Stock Value</div><div id="kpi-stockval" class="text-lg font-black text-[#34d399] mt-0.5">Rs 0</div></div>
+      </div>
+
+      <div class="card-3d p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-black text-[#f4c430] uppercase" data-i="quickActions">Quick Actions</span>
+          <span class="text-[10px] text-emerald-300" id="kpi-biz-meta">2 Businesses</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button onclick="switchTab('billing')" class="btn-gold py-2 text-xs" data-i="newBill">+ New Bill</button>
+          <button onclick="switchTab('billing'); startCam('bill');" class="btn-mint py-2 text-xs" data-i="scanQr">Scan Bill</button>
+          <button onclick="openProdModal(null, true)" class="btn-dark py-2 text-xs text-[#f4c430]" data-i="scanAddStock">Scan + Add Stock</button>
+          <button onclick="openCustModal()" class="btn-dark py-2 text-xs" data-i="addCust">+ Customer</button>
+        </div>
+      </div>
+
+      <div class="card-3d p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-black text-[#f4c430]" data-i="allBiz">All Your Businesses</span>
+          <div class="flex gap-2 text-[10.5px] font-bold">
+            <button onclick="exportBackup()" class="text-[#34d399] underline">Export JSON</button>
+            <label class="text-[#f4c430] underline cursor-pointer">Import JSON<input type="file" accept=".json" onchange="importBackup(event)" class="hidden"></label>
+          </div>
+        </div>
+        <div id="home-biz-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- BILLING -->
+    <section id="view-billing" class="view hidden space-y-2.5">
+      <div class="card-3d p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black text-[#f4c430]" data-i="billingTitle">QR &amp; Barcode Billing</h2>
+            <p class="text-[10.5px] text-emerald-200">2s cooldown + Mobile &amp; Supabase scan sync</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="startCam('bill')" id="btn-cam-bill" class="btn-mint px-2.5 py-1.5 text-[11px]">Camera Scan</button>
+            <button onclick="simScan()" class="btn-gold px-2.5 py-1.5 text-[11px]">Simulate</button>
+            <button onclick="goMore('wireless')" class="btn-dark px-2.5 py-1.5 text-[11px] text-[#2dd4bf]">Connect Mobile</button>
+          </div>
+        </div>
+        <div id="cam-wrap-bill" class="hidden relative rounded-xl overflow-hidden border-2 border-[#34d399] bg-black">
+          <video id="cam-video-bill" playsinline muted class="w-full max-h-52 object-cover"></video>
+        </div>
+        <input id="bill-search" type="text" oninput="renderBilling()" placeholder="Search name or SKU..." class="inp">
+        <div id="bill-cats" class="flex gap-1.5 overflow-x-auto pill-scroll"></div>
+      </div>
+      <div id="bill-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+    </section>
+
+    <!-- CART -->
+    <section id="view-cart" class="view hidden space-y-2.5">
+      <div class="card-3d p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-black text-[#f4c430]" data-i="cartTitle">Cart &amp; Checkout</h2>
+          <button onclick="clearCart()" class="text-[11px] font-bold text-red-400">Clear</button>
+        </div>
+        <div id="cart-list" class="space-y-1.5"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <select id="cart-cust" class="inp"></select>
+          <input id="cart-disc" type="number" value="0" min="0" oninput="calcCart()" placeholder="Discount" class="inp">
+          <input id="cart-gst" type="number" value="0" min="0" max="100" oninput="calcCart()" placeholder="GST %" class="inp">
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <button onclick="setPay('Cash')" data-pay="Cash" class="pay-btn btn-dark py-2 text-xs">Cash</button>
+          <button onclick="setPay('Nepali eSewa QR')" data-pay="Nepali eSewa QR" class="pay-btn btn-dark py-2 text-xs">Nepali eSewa QR</button>
+          <button onclick="setPay('Fonepay/UPI')" data-pay="Fonepay/UPI" class="pay-btn btn-dark py-2 text-xs">Fonepay/UPI</button>
+          <button onclick="setPay('Udhar')" data-pay="Udhar" class="pay-btn btn-dark py-2 text-xs">Udhar</button>
+        </div>
+        <div id="esewa-pay-box" class="hidden rounded-2xl bg-white text-slate-900 p-3 text-center space-y-1 border-4 border-[#60bb46]">
+          <div class="text-xs font-black text-[#3b8f26]">Nepali eSewa QR</div>
+          <div id="esewa-pay-qr" class="flex justify-center"></div>
+          <div id="esewa-pay-meta" class="text-xs font-bold"></div>
+        </div>
+        <div class="rounded-xl bg-[#04160f] border border-[#185e43] p-2.5 text-xs space-y-1">
+          <div class="flex justify-between"><span>Subtotal</span><span id="c-sub">Rs 0</span></div>
+          <div class="flex justify-between text-sm font-black text-[#f4c430] pt-1 border-t border-[#185e43]"><span>Grand Total</span><span id="c-total">Rs 0</span></div>
+        </div>
+        <button onclick="checkoutOrder()" class="btn-gold w-full py-2.5 text-sm" data-i="completeBill">Complete Bill &amp; Save Order</button>
+      </div>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="view-orders" class="view hidden space-y-2.5">
+      <div class="card-3d p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-black text-[#f4c430]" data-i="ordersTitle">Orders &amp; Porter Assign</h2>
+          <span id="ord-count" class="text-[11px] font-bold text-[#34d399]">0 Orders</span>
+        </div>
+        <div id="ord-filters" class="flex gap-1.5 overflow-x-auto pill-scroll"></div>
+        <div class="flex gap-1.5 pt-1 border-t border-[#185e43]">
+          <input id="new-status-inp" type="text" placeholder="Create Custom Status (e.g. Packing)" class="inp py-1.5 text-xs">
+          <button onclick="addStatus()" class="btn-mint px-3 text-xs whitespace-nowrap">+ Status</button>
+        </div>
+      </div>
+      <div id="orders-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- CHAT -->
+    <section id="view-chat" class="view hidden space-y-2.5">
+      <div class="card-3d p-3 space-y-2">
+        <div class="flex items-center justify-between text-[11px] font-bold text-[#34d399]">
+          <span>Private one-to-one customer chat</span>
+          <button onclick="toggleAlert()" id="btn-alert" class="text-[#f4c430]">Alert ON</button>
+        </div>
+        <div id="chat-avatars" class="flex gap-2 overflow-x-auto pill-scroll pb-0.5"></div>
+        <input id="chat-search" type="text" oninput="renderChat()" placeholder="Search customer..." class="inp py-1.5 text-xs">
+        <div class="flex items-center justify-between bg-[#072619] border border-[#185e43] rounded-xl px-3 py-1.5">
+          <div>
+            <div id="chat-name" class="text-xs font-black">Select Customer</div>
+            <div id="chat-porter" class="text-[10px] text-[#f4c430] font-bold">Porter: Raju Acharya</div>
+          </div>
+          <button onclick="clearChat()" class="text-[11px] text-red-400 font-bold">Clear</button>
+        </div>
+        <div id="chat-box" class="bg-[#04160f] border border-[#185e43] rounded-xl p-2.5 min-h-[180px] max-h-[270px] overflow-y-auto space-y-1.5"></div>
+        <div class="flex gap-1.5">
+          <input id="chat-inp" type="text" onkeydown="if(event.key==='Enter') sendChat()" placeholder="Type message..." class="inp flex-1">
+          <button onclick="sendChat()" class="btn-gold px-4 text-xs">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MORE -->
+    <section id="view-more" class="view hidden space-y-2.5">
+      <div class="flex gap-1.5 overflow-x-auto pill-scroll pb-0.5">
+        <button onclick="switchMore('stock')" data-m="stock" class="m-tab btn-gold px-3 py-1.5 text-[11px] whitespace-nowrap">Stock</button>
+        <button onclick="switchMore('wireless')" data-m="wireless" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Mobile Scan</button>
+        <button onclick="switchMore('qrmaker')" data-m="qrmaker" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">QR Maker</button>
+        <button onclick="switchMore('members')" data-m="members" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Members</button>
+        <button onclick="switchMore('porters')" data-m="porters" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Porters</button>
+        <button onclick="switchMore('reports')" data-m="reports" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Profit/Loss</button>
+        <button onclick="switchMore('esewa')" data-m="esewa" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">eSewa QR</button>
+        <button onclick="switchMore('supabase')" data-m="supabase" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Supabase</button>
+      </div>
+
+      <div id="m-stock" class="m-panel space-y-2.5">
+        <div class="card-3d p-2.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-black text-[#f4c430] uppercase">Stock &amp; Inventory</h3>
+            <div class="flex gap-1.5">
+              <button onclick="openProdModal(null, true)" class="btn-mint px-2.5 py-1.5 text-[11px]">Scan + Add</button>
+              <button onclick="openProdModal(null, false)" class="btn-gold px-2.5 py-1.5 text-[11px]">+ Item</button>
+            </div>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="stock-search" oninput="renderStock()" placeholder="Search SKU or name..." class="inp py-1.5 text-xs">
+            <button onclick="toggleLowStock()" id="btn-low-stock" class="btn-dark px-2.5 text-[11px] whitespace-nowrap">Low Only</button>
+          </div>
+        </div>
+        <div id="stock-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+
+      <div id="m-wireless" class="m-panel hidden card-3d p-4 text-center space-y-2.5">
+        <h3 class="text-sm font-black text-[#f4c430]">Wireless Mobile Scanner</h3>
+        <p class="text-[11px] text-emerald-200">Dusre phone par link khol kar camera se SKU scan karein</p>
+        <div class="text-xs font-mono text-[#2dd4bf]">Room ID: <b id="room-id-txt">SRM-1693</b></div>
+        <div id="room-qr" class="bg-white p-2.5 rounded-2xl inline-block mx-auto"></div>
+        <div class="flex gap-1.5"><input id="room-url" readonly class="inp text-xs font-mono"><button onclick="copyVal('room-url')" class="btn-gold px-3 text-xs">Copy</button></div>
+        <div class="flex gap-1.5">
+          <button onclick="openRemoteScannerModal(state.room)" class="btn-dark flex-1 py-2 text-xs text-[#f4c430]">Open Scanner Mode</button>
+          <select id="test-sku" class="inp text-xs flex-1"></select>
+          <button onclick="sendTestScan()" class="btn-mint px-3 text-xs whitespace-nowrap">Test Scan</button>
+        </div>
+      </div>
+
+      <div id="m-qrmaker" class="m-panel hidden card-3d p-3.5 space-y-2.5">
+        <h3 class="text-sm font-black text-[#f4c430]">QR &amp; Barcode Sticker Maker</h3>
+        <select id="stk-select" onchange="renderSticker()" class="inp"></select>
+        <div id="sticker-box" class="bg-white text-slate-900 rounded-2xl p-3 text-center space-y-1.5 max-w-xs mx-auto">
+          <img id="stk-img" src="" class="w-14 h-14 object-cover rounded-lg mx-auto hidden">
+          <div id="stk-title" class="text-xs font-black"></div>
+          <div id="stk-qr" class="flex justify-center"></div>
+          <svg id="stk-bar" class="mx-auto"></svg>
+          <div id="stk-meta" class="text-xs font-extrabold"></div>
+        </div>
+        <button onclick="printBox('sticker-box')" class="btn-gold w-full py-2 text-xs">Print Sticker</button>
+      </div>
+
+      <div id="m-members" class="m-panel hidden space-y-2">
+        <div class="flex justify-between items-center"><h3 class="text-sm font-black text-[#f4c430]">Members &amp; Udhar</h3><button onclick="openCustModal()" class="btn-gold px-3 py-1.5 text-xs">+ Add</button></div>
+        <div id="members-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+
+      <div id="m-porters" class="m-panel hidden card-3d p-3.5 space-y-2.5">
+        <h3 class="text-sm font-black text-[#f4c430]">Delivery Porters</h3>
+        <div class="flex gap-1.5">
+          <input id="porter-inp" placeholder="Add porter name..." class="inp text-xs">
+          <button onclick="addPorter()" class="btn-gold px-3 text-xs whitespace-nowrap">+ Add</button>
+        </div>
+        <div id="porters-list" class="space-y-1.5"></div>
+      </div>
+
+      <div id="m-reports" class="m-panel hidden card-3d p-3.5 space-y-2 text-xs">
+        <h3 class="text-sm font-black text-[#f4c430]">Profit &amp; Loss</h3>
+        <div class="flex justify-between"><span>Revenue</span><b id="rep-rev" class="text-[#f4c430]">Rs 0</b></div>
+        <div class="flex justify-between"><span>Cost (COGS)</span><b id="rep-cogs">Rs 0</b></div>
+        <div class="flex justify-between"><span>Net Profit</span><b id="rep-profit" class="text-[#34d399]">Rs 0</b></div>
+        <div class="flex justify-between"><span>Udhar Pending</span><b id="rep-udhar" class="text-amber-300">Rs 0</b></div>
+      </div>
+
+      <div id="m-esewa" class="m-panel hidden card-3d p-3.5 space-y-2">
+        <h3 class="text-sm font-black text-[#f4c430]">Nepali eSewa QR Settings</h3>
+        <input id="es-merch" placeholder="Merchant Name" class="inp">
+        <input id="es-id" placeholder="eSewa ID / Mobile" class="inp">
+        <input id="es-file" type="file" accept="image/*" class="inp text-xs">
+        <img id="es-img" src="" class="max-h-36 mx-auto rounded-xl hidden">
+        <button onclick="saveEsewa()" class="btn-gold w-full py-2 text-xs">Save eSewa QR</button>
+      </div>
+
+      <div id="m-supabase" class="m-panel hidden card-3d p-3.5 space-y-2">
+        <h3 class="text-sm font-black text-[#f4c430]">Supabase Live Sync</h3>
+        <input id="sb-url" placeholder="Supabase Project URL" class="inp font-mono text-xs">
+        <input id="sb-key" type="password" placeholder="Supabase Anon Key" class="inp font-mono text-xs">
+        <div class="grid grid-cols-3 gap-1.5">
+          <button onclick="connectSb()" class="btn-gold py-2 text-xs">Connect</button>
+          <button onclick="pushSb()" class="btn-mint py-2 text-xs">Push</button>
+          <button onclick="pullSb()" class="btn-dark py-2 text-xs">Pull</button>
+        </div>
+        <div class="bg-[#04160f] border border-[#185e43] rounded-xl p-2">
+          <div class="flex justify-between text-[10.5px] font-bold text-[#f4c430] mb-1">
+            <span>SQL Setup (Run once in Supabase SQL Editor)</span>
+            <button onclick="copyText(document.getElementById('sb-sql').textContent)" class="text-[#34d399] underline">Copy SQL</button>
+          </div>
+          <pre id="sb-sql" class="text-[9.5px] font-mono text-emerald-200 overflow-x-auto">create table if not exists public.shop_state (
+  id text primary key,
+  payload jsonb not null,
+  updated_at timestamptz default now()
+);
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on table public.shop_state to anon, authenticated;</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav no-print">
+    <div class="max-w-4xl mx-auto grid grid-cols-6 gap-0.5 px-1 py-1.5 text-[10px] font-bold text-center">
+      <button onclick="switchTab('home')" data-nav="home" class="nav-item active py-1.5 rounded-xl" data-i="navHome">Home</button>
+      <button onclick="switchTab('billing')" data-nav="billing" class="nav-item py-1.5 rounded-xl" data-i="navBilling">Billing</button>
+      <button onclick="switchTab('cart')" data-nav="cart" class="nav-item relative py-1.5 rounded-xl"><span id="cart-badge" class="px-1 rounded-full bg-[#f4c430] text-[#062217] text-[9px] font-black mr-0.5">0</span><span data-i="navCart">Cart</span></button>
+      <button onclick="switchTab('orders')" data-nav="orders" class="nav-item py-1.5 rounded-xl" data-i="navOrders">Orders</button>
+      <button onclick="switchTab('chat')" data-nav="chat" class="nav-item py-1.5 rounded-xl" data-i="navChat">Chat</button>
+      <button onclick="switchTab('more')" data-nav="more" class="nav-item py-1.5 rounded-xl" data-i="navMore">More</button>
+    </div>
+  </nav>
+
+  <!-- MODALS -->
+  <div id="modal-biz" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 no-print">
+    <div class="card-3d w-full max-w-sm p-4 space-y-2">
+      <h3 class="text-sm font-black text-[#f4c430]">New Business</h3>
+      <input id="nb-name" placeholder="Business Name" class="inp">
+      <input id="nb-tag" placeholder="Tagline" class="inp">
+      <div class="flex gap-2"><button onclick="addBiz()" class="btn-gold flex-1 py-2 text-xs">Create</button><button onclick="closeModal('modal-biz')" class="btn-dark px-4 py-2 text-xs">Cancel</button></div>
+    </div>
+  </div>
+
+  <div id="modal-prod" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 no-print overflow-y-auto">
+    <div class="card-3d w-full max-w-md p-4 space-y-2 my-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="mp-title" class="text-sm font-black text-[#f4c430]">Add / Edit Product</h3>
+        <button onclick="startCam('stock')" class="btn-mint px-2.5 py-1 text-[10.5px]">Scan SKU</button>
+      </div>
+      <div id="cam-wrap-stock" class="hidden relative rounded-xl overflow-hidden border-2 border-[#34d399] bg-black">
+        <video id="cam-video-stock" playsinline muted class="w-full max-h-40 object-cover"></video>
+      </div>
+      <input id="mp-id" type="hidden">
+      <input id="mp-name" placeholder="Product Name" class="inp">
+      <div class="grid grid-cols-2 gap-2">
+        <input id="mp-sku" placeholder="SKU / Barcode" class="inp font-mono">
+        <input id="mp-cat" placeholder="Category" class="inp">
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <input id="mp-buy" type="number" placeholder="Kharid" class="inp">
+        <input id="mp-sell" type="number" placeholder="Bechne" class="inp">
+        <input id="mp-stock" type="number" placeholder="Stock" class="inp">
+      </div>
+      <div class="flex items-center gap-2.5 pt-1">
+        <img id="mp-img-prev" src="" class="w-12 h-12 rounded-xl object-cover border border-[#185e43] bg-[#04160f] hidden shrink-0">
+        <input id="mp-img-file" type="file" accept="image/*" class="inp text-[11px] flex-1">
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button onclick="saveProd()" class="btn-gold flex-1 py-2 text-xs">Save Item</button>
+        <button onclick="closeModal('modal-prod'); stopCam();" class="btn-dark px-4 py-2 text-xs">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-prod-view" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 no-print">
+    <div id="mpv-body" class="card-3d w-full max-w-sm p-4 space-y-2.5 text-xs"></div>
+  </div>
+
+  <div id="modal-cust" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 no-print">
+    <div class="card-3d w-full max-w-sm p-4 space-y-2">
+      <h3 class="text-sm font-black text-[#f4c430]">Add Customer</h3>
+      <input id="mc-name" placeholder="Name" class="inp">
+      <input id="mc-phone" placeholder="Phone" class="inp">
+      <input id="mc-addr" placeholder="Address" class="inp">
+      <div class="flex gap-2"><button onclick="saveCust()" class="btn-gold flex-1 py-2 text-xs">Save</button><button onclick="closeModal('modal-cust')" class="btn-dark px-4 py-2 text-xs">Cancel</button></div>
+    </div>
+  </div>
+
+  <div id="modal-remote-scan" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 no-print">
+    <div class="card-3d w-full max-w-sm p-4 space-y-3 text-center">
+      <div class="text-xs font-mono text-[#2dd4bf]">Room: <b id="rem-room-lbl">SRM-1693</b></div>
+      <h3 class="text-sm font-black text-[#f4c430]">Wireless Scanner Mode</h3>
+      <video id="rem-video" playsinline muted class="w-full max-h-52 rounded-xl bg-black border border-[#185e43]"></video>
+      <div class="flex gap-1.5">
+        <input id="rem-sku-inp" placeholder="Enter or scan SKU..." class="inp font-mono text-xs">
+        <button onclick="sendRemoteScan()" class="btn-gold px-3 text-xs whitespace-nowrap">Send</button>
+      </div>
+      <button onclick="closeRemoteScannerModal()" class="btn-dark w-full py-2 text-xs">Close Scanner</button>
+    </div>
+  </div>
+
+  <div id="modal-print" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="card-3d w-full max-w-xs p-3 space-y-2.5">
+      <div id="print-area" class="bg-white text-slate-900 rounded-xl p-3 text-xs font-mono"></div>
+      <div class="flex gap-2 no-print"><button onclick="window.print()" class="btn-gold flex-1 py-2 text-xs">Print</button><button onclick="closeModal('modal-print')" class="btn-dark px-4 py-2 text-xs">Close</button></div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = 'smartretail_pro_v6';
+    const I18N = {
+      en: { navHome:'Home', navBilling:'Billing', navCart:'Cart', navOrders:'Orders', navChat:'Chat', navMore:'More', todaySales:"Today's Sales", totalOrders:'Total Orders', pending:'Needs Porter', stockValue:'Stock Value', quickActions:'Quick Actions', newBill:'+ New Bill', scanQr:'Scan Bill', scanAddStock:'Scan + Add Stock', addCust:'+ Customer', allBiz:'All Your Businesses', billingTitle:'QR & Barcode Billing', cartTitle:'Cart & Checkout', completeBill:'Complete Bill & Save Order', ordersTitle:'Orders & Porter Assign' },
+      hi: { navHome:'होम', navBilling:'बिलिंग', navCart:'कार्ट', navOrders:'ऑर्डर', navChat:'चैट', navMore:'अन्य', todaySales:'आज की बिक्री', totalOrders:'कुल ऑर्डर', pending:'पोर्टर बाकी', stockValue:'स्टॉक मूल्य', quickActions:'त्वरित कार्य', newBill:'+ नया बिल', scanQr:'स्कैन बिल', scanAddStock:'स्कैन + स्टॉक', addCust:'+ ग्राहक', allBiz:'आपके सभी व्यवसाय', billingTitle:'QR और बारकोड बिलिंग', cartTitle:'कार्ट और चेकआउट', completeBill:'बिल पूरा करें', ordersTitle:'ऑर्डर और पोर्टर' },
+      ne: { navHome:'गृह', navBilling:'बिलिङ', navCart:'कार्ट', navOrders:'अर्डर', navChat:'च्याट', navMore:'थप', todaySales:'आजको बिक्री', totalOrders:'जम्मा अर्डर', pending:'पोर्टर बाँकी', stockValue:'स्टक मूल्य', quickActions:'छिटो काम', newBill:'+ नयाँ बिल', scanQr:'स्क्यान बिल', scanAddStock:'स्कैन + स्टक', addCust:'+ ग्राहक', allBiz:'सबै व्यापार', billingTitle:'QR बिलिङ', cartTitle:'कार्ट', completeBill:'बिल पूरा गर्नुहोस्', ordersTitle:'अर्डर र पोर्टर' }
+    };
+    const seed = {
+      lang:'en', activeBiz:'b1', avatar:'', room:'SRM-1693', alert:true, sbUrl:'', sbKey:'',
+      businesses: [
+        { id:'b1', name:'SMART RETAIL MART', tagline:'Har Saman Mein Bharosa, Har Bill Mein Bachat', currency:'Rs', esewaMerchant:'Smart Retail Mart', esewaId:'9841000000', esewaQr:'', porters:['Raju Acharya','Bikash Thapa'], customStatuses:[],
+          products:[
+            {id:'p1',name:'Q.V Moisturizer Cream',sku:'SRM-3143',cat:'Beauty',buy:350,sell:396,stock:6,sold:5,img:''},
+            {id:'p2',name:'Arahar dall',sku:'SRM-9088',cat:'Grain',buy:160,sell:170,stock:9,sold:4,img:''}
+          ],
+          customers:[{id:'c1',name:'Baby Acharya',phone:'9841112233',address:'Derabassi',pts:40,udhar:0,orders:1,spent:792},{id:'c2',name:'Babita Acharya',phone:'7696326591',address:'Golden Palm',pts:50,udhar:290,orders:1,spent:290}],
+          orders:[{id:'ORD-1001',customerId:'c1',customerName:'Baby Acharya',items:[{name:'Q.V Moisturizer Cream',qty:2,price:396,buy:350}],total:792,payment:'Nepali eSewa QR',status:'NEW',porter:'',time:'10:15 AM'}],
+          chats:{c1:[{from:'customer',text:'Order deliver garnu hai.',time:'10:16 AM'}],c2:[]}, cart:[]
+        },
+        { id:'b2', name:'ACHARYA FOOD CART', tagline:'Fresh Momo, Chowmein & Sekuwa Express', currency:'Rs', esewaMerchant:'Acharya Food Cart', esewaId:'9841000001', esewaQr:'', porters:['Raju Acharya','Hari Bahadur'], customStatuses:['Kitchen Ready'],
+          products:[{id:'f1',name:'Veg Momo',sku:'AFC-101',cat:'Momo',buy:60,sell:120,stock:25,sold:14,img:''}],
+          customers:[{id:'fc1',name:'KP Acharya',phone:'+919797122503',address:'Haibtpur Road',pts:20,udhar:0,orders:1,spent:240}],
+          orders:[{id:'ORD-2001',customerId:'fc1',customerName:'KP Acharya',items:[{name:'Veg Momo',qty:2,price:120,buy:60}],total:240,payment:'Cash',status:'ASSIGNED',porter:'Raju Acharya',time:'10:30 AM'}],
+          chats:{fc1:[]}, cart:[]
+        }
+      ]
+    };
+    let state = JSON.parse(localStorage.getItem(KEY) || 'null') || seed;
+    let tab='home', moreTab='stock', cat='ALL', ordFilter='ALL', chatCid=null, payMode='Cash', lowOnly=false, tempProdImg='';
+    let lastScan=0, lastRemoteScan=0, camMode=null, stream=null, timer=null, remStream=null, remTimer=null, sb=null, sbChannel=null, sbScanChannel=null;
+    const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('sr_scan') : null;
+    if (bc) bc.onmessage = e => { if (e.data?.sku) handleScan(e.data.sku, true); };
+
+    const biz = () => state.businesses.find(x => x.id === state.activeBiz) || state.businesses[0];
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){ toast('Storage full - use smaller image'); } };
+    const toast = m => { const e=document.getElementById('toast'); e.textContent=m; e.classList.remove('hidden'); clearTimeout(window._t); window._t=setTimeout(()=>e.classList.add('hidden'),2200); };
+    const openModal = id => document.getElementById(id).classList.remove('hidden');
+    const closeModal = id => document.getElementById(id).classList.add('hidden');
+    const esc = s => String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const fmt = v => biz().currency + ' ' + Number(v||0).toLocaleString();
+
+    function compressImage(file, maxW, cb){
+      const r = new FileReader();
+      r.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxW / img.width);
+          const cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          cb(cv.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = r.result;
+      };
+      r.readAsDataURL(file);
+    }
+
+    function setLang(l){ state.lang=l; save(); applyLang(); }
+    function applyLang(){
+      const d = I18N[state.lang]||I18N.en;
+      document.querySelectorAll('[data-i]').forEach(e=>{ const k=e.getAttribute('data-i'); if(d[k]) e.textContent=d[k]; });
+      ['en','hi','ne'].forEach(l=>{ const b=document.getElementById('lang-'+l); b.className = l===state.lang ? 'px-2 py-1 rounded-lg bg-[#f4c430] text-[#062217]' : 'px-2 py-1 rounded-lg text-emerald-200'; });
+    }
+    function switchTab(t){ tab=t; document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden')); document.getElementById('view-'+t).classList.remove('hidden'); document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.nav===t)); if(t!=='billing') stopCam(); render(); }
+    function goMore(m){ switchTab('more'); switchMore(m); }
+    function switchMore(m){
+      moreTab=m; document.querySelectorAll('.m-panel').forEach(p=>p.classList.add('hidden')); document.getElementById('m-'+m).classList.remove('hidden');
+      document.querySelectorAll('.m-tab').forEach(b=>b.className = b.dataset.m===m ? 'm-tab btn-gold px-3 py-1.5 text-[11px] whitespace-nowrap' : 'm-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap');
+      if(m==='wireless') renderWireless(); if(m==='qrmaker') renderSticker(); if(m==='porters') renderPorters(); if(m==='reports') renderReports(); if(m==='esewa') renderEsewa(); if(m==='supabase') renderSb();
+    }
+    function switchBiz(id){ state.activeBiz=id; cat='ALL'; ordFilter='ALL'; chatCid=null; save(); render(); toast('Switched to '+biz().name); }
+    function addBiz(){
+      const name=document.getElementById('nb-name').value.trim().toUpperCase(); if(!name) return toast('Enter name');
+      const id='b_'+Date.now();
+      state.businesses.push({id,name,tagline:document.getElementById('nb-tag').value.trim()||'Multi-Business',currency:'Rs',esewaMerchant:name,esewaId:'',esewaQr:'',porters:['Raju Acharya'],customStatuses:[],products:[],customers:[],orders:[],chats:{},cart:[]});
+      state.activeBiz=id; closeModal('modal-biz'); save(); render();
+    }
+
+    function render(){
+      applyLang();
+      const b=biz();
+      document.getElementById('hdr-biz-name').textContent=b.name;
+      document.getElementById('hdr-biz-tagline').textContent=b.tagline;
+      document.getElementById('cloud-pill').textContent=(state.sbUrl&&state.sbKey)?'Cloud: Live':'Local Mode';
+      document.getElementById('biz-pills').innerHTML=state.businesses.map(x=>`<button onclick="switchBiz('${x.id}')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap ${x.id===state.activeBiz?'btn-gold':'btn-dark'}">${esc(x.name)}</button>`).join('');
+      document.getElementById('cart-badge').textContent=b.cart.reduce((s,i)=>s+i.qty,0);
+      if(state.avatar){ document.getElementById('admin-avatar-img').src=state.avatar; document.getElementById('admin-avatar-img').classList.remove('hidden'); document.getElementById('admin-avatar-text').classList.add('hidden'); }
+      document.getElementById('kpi-sales').textContent=fmt(b.orders.reduce((s,o)=>s+o.total,0));
+      document.getElementById('kpi-orders').textContent=b.orders.length;
+      document.getElementById('kpi-pending').textContent=b.orders.filter(o=>o.status==='NEW').length;
+      document.getElementById('kpi-stockval').textContent=fmt(b.products.reduce((s,p)=>s+(p.sell||0)*(p.stock||0),0));
+      document.getElementById('kpi-biz-meta').textContent=state.businesses.length+' Businesses';
+      document.getElementById('home-biz-list').innerHTML=state.businesses.map(x=>`<button onclick="switchBiz('${x.id}')" class="w-full text-left p-2.5 rounded-xl border ${x.id===state.activeBiz?'bg-[#104731] border-[#f4c430]':'bg-[#072619] border-[#185e43]'}"><div class="flex justify-between"><b class="text-xs text-[#f4c430] truncate">${esc(x.name)}</b><span class="text-[10px] text-[#34d399] shrink-0">${x.products.length} items</span></div><div class="text-[10.5px] text-emerald-200 truncate">${esc(x.tagline)}</div></button>`).join('');
+      renderBilling(); renderCart(); renderOrders(); renderChat(); renderStock(); renderMembers();
+    }
+
+    async function startCam(mode){
+      if(stream && camMode===mode) return stopCam();
+      stopCam(); camMode=mode;
+      const wrap=document.getElementById('cam-wrap-'+mode), vid=document.getElementById('cam-video-'+mode);
+      wrap.classList.remove('hidden');
+      try{
+        stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+        vid.srcObject=stream; await vid.play();
+        if('BarcodeDetector' in window){
+          const det=new BarcodeDetector({formats:['qr_code','code_128','ean_13','ean_8']});
+          timer=setInterval(async()=>{ try{ const r=await det.detect(vid); if(r[0]) handleScan(r[0].rawValue,false); }catch(e){} },400);
+        }
+      }catch(e){ stopCam(); toast('Camera unavailable'); }
+    }
+    function stopCam(){ clearInterval(timer); if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } ['bill','stock'].forEach(m=>document.getElementById('cam-wrap-'+m)?.classList.add('hidden')); camMode=null; }
+    function handleScan(code, bypass){
+      const now=Date.now(); if(!bypass && now-lastScan<2000) return; lastScan=now;
+      const clean=String(code||'').trim();
+      if(camMode==='stock'){
+        document.getElementById('mp-sku').value=clean;
+        stopCam();
+        const existing=biz().products.find(x=>x.sku.toLowerCase()===clean.toLowerCase());
+        if(existing){ openProdModal(existing.id, false); toast('Existing SKU: '+existing.name); }
+        else toast('New SKU scanned: '+clean);
+        return;
+      }
+      const p=biz().products.find(x=>x.sku.toLowerCase()===clean.toLowerCase());
+      if(p){ addCart(p.id); toast('Scanned: '+p.name); } else toast('SKU not found: '+clean);
+    }
+    function simScan(){ const ps=biz().products; if(ps.length) handleScan(ps[Math.floor(Math.random()*ps.length)].sku, true); }
+
+    function openRemoteScannerModal(roomId){
+      state.room = roomId || state.room || 'SRM-1693';
+      document.getElementById('rem-room-lbl').textContent = state.room;
+      openModal('modal-remote-scan');
+      startRemoteCamera();
+    }
+    async function startRemoteCamera(){
+      stopRemoteCamera();
+      try{
+        remStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+        const v = document.getElementById('rem-video');
+        v.srcObject = remStream; await v.play();
+        if('BarcodeDetector' in window){
+          const det = new BarcodeDetector({formats:['qr_code','code_128','ean_13','ean_8']});
+          remTimer = setInterval(async()=>{ try{ const r=await det.detect(v); if(r[0]?.rawValue) pushRemoteSku(r[0].rawValue); }catch(e){} },450);
+        }
+      }catch(e){ toast('Camera blocked - type SKU'); }
+    }
+    function stopRemoteCamera(){ clearInterval(remTimer); if(remStream){ remStream.getTracks().forEach(t=>t.stop()); remStream=null; } }
+    function closeRemoteScannerModal(){ stopRemoteCamera(); closeModal('modal-remote-scan'); }
+    function sendRemoteScan(){ const i=document.getElementById('rem-sku-inp'); if(!i.value.trim()) return; pushRemoteSku(i.value.trim()); i.value=''; }
+    async function pushRemoteSku(sku){
+      const now=Date.now(); if(now-lastRemoteScan<2000) return; lastRemoteScan=now;
+      if(bc) bc.postMessage({sku, room:state.room});
+      handleScan(sku, true);
+      if(sb){
+        try{ await sb.from('shop_state').upsert({id:'scan_'+state.room, payload:{room:state.room,sku,at:now}, updated_at:new Date().toISOString()}); }catch(e){}
+      }
+    }
+
+    function renderBilling(){
+      const b=biz(), q=(document.getElementById('bill-search').value||'').toLowerCase();
+      const cats=['ALL',...new Set(b.products.map(p=>p.cat))];
+      document.getElementById('bill-cats').innerHTML=cats.map(c=>`<button onclick="cat='${esc(c)}';renderBilling()" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold whitespace-nowrap ${cat===c?'btn-gold':'btn-dark'}">${c}</button>`).join('');
+      const list=b.products.filter(p=>(cat==='ALL'||p.cat===cat)&&(p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)));
+      document.getElementById('bill-grid').innerHTML=list.map(p=>`
+        <div class="card-3d p-2.5 flex items-center gap-2.5">
+          ${p.img?`<img src="${p.img}" class="w-12 h-12 rounded-xl object-cover border border-[#185e43] shrink-0">`:`<div class="w-12 h-12 rounded-xl bg-[#04160f] border border-[#185e43] flex items-center justify-center text-[10px] font-black text-[#34d399] shrink-0">${esc(p.sku.slice(-4))}</div>`}
+          <div class="min-w-0 flex-1">
+            <div class="text-[10px] font-mono text-[#34d399]">${esc(p.sku)} | Bacha: ${p.stock}</div>
+            <div class="text-xs font-black truncate">${esc(p.name)}</div>
+            <div class="text-xs font-bold text-[#f4c430]">${fmt(p.sell)}</div>
+          </div>
+          <button onclick="addCart('${p.id}')" class="btn-gold px-3 py-2 text-xs shrink-0">+ Cart</button>
+        </div>`).join('');
+    }
+    function addCart(id){ const b=biz(), p=b.products.find(x=>x.id===id); if(!p) return; const e=b.cart.find(c=>c.id===id); if(e) e.qty++; else b.cart.push({id:p.id,name:p.name,img:p.img||'',price:p.sell,buy:p.buy,qty:1}); save(); render(); toast('Added '+p.name); }
+    function renderCart(){
+      const b=biz();
+      document.getElementById('cart-list').innerHTML=b.cart.length?b.cart.map(c=>`<div class="flex justify-between items-center bg-[#072619] border border-[#185e43] rounded-xl p-2 text-xs"><div class="flex items-center gap-2 min-w-0">${c.img?`<img src="${c.img}" class="w-9 h-9 rounded-lg object-cover shrink-0">`:''}<div class="truncate"><b>${esc(c.name)}</b><div class="text-[#f4c430]">${fmt(c.price)} x ${c.qty}</div></div></div><div class="flex gap-1 shrink-0"><button onclick="chgQty('${c.id}',-1)" class="btn-dark px-2">-</button><button onclick="chgQty('${c.id}',1)" class="btn-dark px-2">+</button></div></div>`).join(''):'<div class="text-xs text-emerald-300 text-center py-3">Cart empty</div>';
+      document.getElementById('cart-cust').innerHTML='<option value="">Walk-in Customer</option>'+b.customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+      setPay(payMode); calcCart();
+    }
+    function chgQty(id,d){ const b=biz(), c=b.cart.find(x=>x.id===id); if(!c) return; c.qty+=d; if(c.qty<=0) b.cart=b.cart.filter(x=>x.id!==id); save(); render(); }
+    function clearCart(){ biz().cart=[]; save(); render(); }
+    function calcCart(){
+      const b=biz(), sub=b.cart.reduce((s,c)=>s+c.price*c.qty,0), disc=Number(document.getElementById('cart-disc').value||0), gst=Number(document.getElementById('cart-gst').value||0);
+      const tot=Math.round(Math.max(0,sub-disc)*(1+gst/100));
+      document.getElementById('c-sub').textContent=fmt(sub); document.getElementById('c-total').textContent=fmt(tot);
+      document.getElementById('esewa-pay-meta').textContent=(b.esewaMerchant||b.name)+' | '+(b.esewaId||'')+' | '+fmt(tot);
+      return tot;
+    }
+    function setPay(m){
+      payMode=m; document.querySelectorAll('.pay-btn').forEach(btn=>btn.className='pay-btn py-2 text-xs '+(btn.dataset.pay===m?'btn-gold':'btn-dark'));
+      const box=document.getElementById('esewa-pay-box'), qr=document.getElementById('esewa-pay-qr');
+      if(m==='Nepali eSewa QR'){ box.classList.remove('hidden'); const b=biz(); qr.innerHTML=b.esewaQr?`<img src="${b.esewaQr}" class="max-h-36">`:''; if(!b.esewaQr) try{ new QRCode(qr,{text:'esewa:'+(b.esewaId||'9841000000'),width:120,height:120}); }catch(e){} } else box.classList.add('hidden');
+    }
+    function checkoutOrder(){
+      const b=biz(); if(!b.cart.length) return toast('Cart empty');
+      const tot=calcCart(), cid=document.getElementById('cart-cust').value, cust=b.customers.find(c=>c.id===cid);
+      const ord={id:'ORD-'+Math.floor(1000+Math.random()*9000),customerId:cust?.id||'',customerName:cust?.name||'Walk-in',items:[...b.cart],total:tot,payment:payMode,status:'NEW',porter:'',time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
+      b.cart.forEach(c=>{ const p=b.products.find(x=>x.id===c.id); if(p){ p.stock=Math.max(0,p.stock-c.qty); p.sold=(p.sold||0)+c.qty; } });
+      if(cust){ cust.orders=(cust.orders||0)+1; cust.spent=(cust.spent||0)+tot; cust.pts=(cust.pts||0)+Math.floor(tot/20); if(payMode==='Udhar') cust.udhar=(cust.udhar||0)+tot; }
+      b.orders.unshift(ord); b.cart=[]; save(); render(); openPrint(`<div><b>${esc(b.name)}</b><br>${ord.id} | ${esc(ord.customerName)}<hr>${ord.items.map(i=>`<div>${i.qty}x ${esc(i.name)} - ${fmt(i.qty*i.price)}</div>`).join('')}<hr><b>Total: ${fmt(tot)}</b> (${payMode})</div>`);
+    }
+
+    function renderOrders(){
+      const b=biz(), sts=['NEW','ASSIGNED','DELIVERED','CANCELLED',...b.customStatuses];
+      document.getElementById('ord-count').textContent=b.orders.length+' Orders';
+      document.getElementById('ord-filters').innerHTML=['ALL',...sts].map(s=>`<button onclick="ordFilter='${esc(s)}';renderOrders()" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold whitespace-nowrap ${ordFilter===s?'btn-gold':'btn-dark'}">${esc(s)}</button>`).join('');
+      const list=ordFilter==='ALL'?b.orders:b.orders.filter(o=>o.status===ordFilter);
+      document.getElementById('orders-list').innerHTML=list.map(o=>{
+        const cls=o.status==='NEW'?'order-new':o.status==='ASSIGNED'?'order-assigned':o.status==='DELIVERED'?'order-delivered':'order-custom';
+        return `<div class="${cls} p-3 space-y-2"><div class="flex justify-between"><div><b>${o.id}</b> <span class="text-[10px] px-2 py-0.5 rounded bg-black/40 text-[#f4c430] font-black">${esc(o.status)}</span><div class="text-xs text-emerald-100">${esc(o.customerName)} | ${esc(o.payment)}</div></div><b class="text-[#f4c430]">${fmt(o.total)}</b></div><div class="grid grid-cols-2 gap-1.5"><select onchange="setPorter('${o.id}',this.value)" class="inp py-1.5 text-xs"><option value="">-- Porter --</option>${b.porters.map(p=>`<option ${o.porter===p?'selected':''}>${esc(p)}</option>`).join('')}</select><select onchange="setStatus('${o.id}',this.value)" class="inp py-1.5 text-xs">${sts.map(s=>`<option ${o.status===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div><button onclick="shareOrderChat('${o.id}')" class="btn-dark w-full py-1.5 text-[11px]">Share Status to Chat</button></div>`;
+      }).join('');
+    }
+    function addStatus(){ const v=document.getElementById('new-status-inp').value.trim(); if(!v) return; if(!biz().customStatuses.includes(v)) biz().customStatuses.push(v); document.getElementById('new-status-inp').value=''; save(); renderOrders(); }
+    function setPorter(id,p){ const o=biz().orders.find(x=>x.id===id); if(o){ o.porter=p; if(p&&o.status==='NEW') o.status='ASSIGNED'; save(); renderOrders(); } }
+    function setStatus(id,s){ const o=biz().orders.find(x=>x.id===id); if(o){ o.status=s; save(); renderOrders(); } }
+    function shareOrderChat(id){
+      const b=biz(), o=b.orders.find(x=>x.id===id); if(!o) return;
+      const cid=o.customerId||b.customers[0]?.id; if(!cid) return toast('No customer');
+      (b.chats[cid]=b.chats[cid]||[]).push({from:'admin',text:`Order ${o.id}: ${o.status}${o.porter?' ('+o.porter+')':''} - ${fmt(o.total)}`});
+      chatCid=cid; save(); switchTab('chat');
+    }
+
+    function renderChat(){
+      const b=biz(), q=(document.getElementById('chat-search').value||'').toLowerCase(), cs=b.customers.filter(c=>c.name.toLowerCase().includes(q));
+      if(!chatCid && cs[0]) chatCid=cs[0].id;
+      document.getElementById('chat-avatars').innerHTML=cs.map(c=>`<button onclick="chatCid='${c.id}';renderChat()" class="shrink-0 w-16 p-1.5 rounded-xl border text-[10px] font-bold truncate ${c.id===chatCid?'bg-[#104731] border-[#f4c430]':'bg-[#072619] border-[#185e43]'}">${esc(c.name)}</button>`).join('');
+      const cur=b.customers.find(c=>c.id===chatCid);
+      document.getElementById('chat-name').textContent=cur?cur.name:'No Customer';
+      const msgs=cur?(b.chats[cur.id]||[]):[];
+      document.getElementById('chat-box').innerHTML=msgs.map(m=>`<div class="flex ${m.from==='admin'?'justify-end':'justify-start'}"><div class="px-3 py-1.5 rounded-2xl text-xs ${m.from==='admin'?'bg-[#f4c430] text-[#062217] font-bold':'bg-[#0d3e2b] border border-[#185e43]'}">${esc(m.text)}</div></div>`).join('');
+    }
+    function sendChat(){ const b=biz(), i=document.getElementById('chat-inp'), t=i.value.trim(); if(!t||!chatCid) return; (b.chats[chatCid]=b.chats[chatCid]||[]).push({from:'admin',text:t}); i.value=''; save(); renderChat(); }
+    function clearChat(){ if(chatCid){ biz().chats[chatCid]=[]; save(); renderChat(); } }
+    function toggleAlert(){ state.alert=!state.alert; document.getElementById('btn-alert').textContent=state.alert?'Alert ON':'Muted'; save(); }
+
+    function toggleLowStock(){ lowOnly=!lowOnly; document.getElementById('btn-low-stock').className=(lowOnly?'btn-gold':'btn-dark')+' px-2.5 text-[11px] whitespace-nowrap'; renderStock(); }
+    function renderStock(){
+      const b=biz(), q=(document.getElementById('stock-search')?.value||'').toLowerCase();
+      const list=b.products.filter(p=>(!lowOnly||p.stock<=5)&&(p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)));
+      document.getElementById('stock-list').innerHTML=list.map(p=>`
+        <div class="card-3d p-2.5 space-y-2">
+          <div class="flex items-center gap-2.5">
+            ${p.img?`<img src="${p.img}" class="w-12 h-12 rounded-xl object-cover border border-[#185e43] shrink-0">`:`<div class="w-12 h-12 rounded-xl bg-[#04160f] border border-[#185e43] flex items-center justify-center text-[10px] font-black text-[#34d399] shrink-0">IMG</div>`}
+            <div class="min-w-0 flex-1">
+              <div class="flex justify-between text-[10px] font-mono text-[#34d399]"><span>${esc(p.sku)}</span><b class="${p.stock<=5?'text-amber-300':'text-[#34d399]'}">Bacha: ${p.stock}</b></div>
+              <div class="text-xs font-black truncate">${esc(p.name)}</div>
+              <div class="text-[11px] text-[#f4c430]">Buy ${fmt(p.buy)} / Sell ${fmt(p.sell)}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-1 text-[10.5px]">
+            <button onclick="viewProd('${p.id}')" class="btn-dark py-1">View</button>
+            <button onclick="openProdModal('${p.id}',false)" class="btn-dark py-1">Edit</button>
+            <button onclick="restock('${p.id}')" class="btn-gold py-1">+5</button>
+            <button onclick="delProd('${p.id}')" class="btn-danger py-1">Del</button>
+          </div>
+        </div>`).join('');
+    }
+    function openProdModal(id, autoScan){
+      const p = id ? biz().products.find(x=>x.id===id) : null;
+      document.getElementById('mp-title').textContent = p ? 'Edit Product' : 'Add Product';
+      document.getElementById('mp-id').value = p?.id || '';
+      document.getElementById('mp-name').value = p?.name || '';
+      document.getElementById('mp-sku').value = p?.sku || ('SRM-'+Math.floor(1000+Math.random()*9000));
+      document.getElementById('mp-cat').value = p?.cat || 'General';
+      document.getElementById('mp-buy').value = p?.buy ?? '';
+      document.getElementById('mp-sell').value = p?.sell ?? '';
+      document.getElementById('mp-stock').value = p?.stock ?? 10;
+      tempProdImg = p?.img || '';
+      const prev = document.getElementById('mp-img-prev');
+      if(tempProdImg){ prev.src=tempProdImg; prev.classList.remove('hidden'); } else prev.classList.add('hidden');
+      openModal('modal-prod');
+      if(autoScan) startCam('stock');
+    }
+    document.getElementById('mp-img-file').addEventListener('change', e=>{
+      const f=e.target.files[0]; if(!f) return;
+      compressImage(f, 320, url=>{ tempProdImg=url; const prev=document.getElementById('mp-img-prev'); prev.src=url; prev.classList.remove('hidden'); });
+    });
+    function saveProd(){
+      const b=biz(), id=document.getElementById('mp-id').value, name=document.getElementById('mp-name').value.trim();
+      const sku=document.getElementById('mp-sku').value.trim()||'SKU';
+      if(!name) return toast('Enter name');
+      const item={id:id||('p_'+Date.now()),name,sku,cat:document.getElementById('mp-cat').value.trim()||'General',buy:Number(document.getElementById('mp-buy').value||0),sell:Number(document.getElementById('mp-sell').value||0),stock:Number(document.getElementById('mp-stock').value||0),sold:0,img:tempProdImg};
+      if(id){ const i=b.products.findIndex(x=>x.id===id); if(i>=0){ item.sold=b.products[i].sold||0; b.products[i]=item; } }
+      else b.products.unshift(item);
+      stopCam(); closeModal('modal-prod'); save(); render(); toast('Saved');
+    }
+    function viewProd(id){
+      const p=biz().products.find(x=>x.id===id); if(!p) return;
+      document.getElementById('mpv-body').innerHTML=`
+        <div class="flex justify-between items-center"><b class="text-sm text-[#f4c430]">${esc(p.name)}</b><button onclick="closeModal('modal-prod-view')" class="text-red-400 font-bold">X</button></div>
+        ${p.img?`<img src="${p.img}" class="w-full h-40 object-cover rounded-xl border border-[#185e43]">`:''}
+        <div class="grid grid-cols-2 gap-1.5 bg-[#04160f] p-2.5 rounded-xl border border-[#185e43]">
+          <div>SKU: <b>${esc(p.sku)}</b></div><div>Cat: <b>${esc(p.cat)}</b></div>
+          <div>Buy: <b>${fmt(p.buy)}</b></div><div>Sell: <b class="text-[#f4c430]">${fmt(p.sell)}</b></div>
+          <div>Stock: <b class="text-[#34d399]">${p.stock}</b></div><div>Sold: <b>${p.sold||0}</b></div>
+        </div>
+        <div class="flex gap-2"><button onclick="closeModal('modal-prod-view');openProdModal('${p.id}',false)" class="btn-gold flex-1 py-2">Edit</button><button onclick="closeModal('modal-prod-view');addCart('${p.id}')" class="btn-mint flex-1 py-2">+ Cart</button></div>`;
+      openModal('modal-prod-view');
+    }
+    function delProd(id){ if(!confirm('Delete this item?')) return; biz().products=biz().products.filter(x=>x.id!==id); save(); render(); toast('Deleted'); }
+    function restock(id){ const p=biz().products.find(x=>x.id===id); if(p){ p.stock+=5; save(); render(); } }
+
+    function openCustModal(){ openModal('modal-cust'); }
+    function saveCust(){ const name=document.getElementById('mc-name').value.trim(); if(!name) return; const id='c_'+Date.now(); biz().customers.unshift({id,name,phone:document.getElementById('mc-phone').value,address:document.getElementById('mc-addr').value,pts:0,udhar:0,orders:0,spent:0}); biz().chats[id]=[]; closeModal('modal-cust'); save(); render(); }
+    function settleUdhar(id){ const c=biz().customers.find(x=>x.id===id); if(!c) return; c.udhar=0; save(); renderMembers(); renderReports(); toast('Udhar settled'); }
+    function renderMembers(){
+      document.getElementById('members-list').innerHTML=biz().customers.map(c=>`
+        <div class="card-3d p-2.5 space-y-2">
+          <div class="flex justify-between items-start gap-2">
+            <div class="min-w-0">
+              <b class="text-xs truncate block">${esc(c.name)}</b>
+              <div class="text-[10.5px] text-[#34d399] truncate">${esc(c.phone)} | Udhar: <b class="text-amber-300">${fmt(c.udhar)}</b></div>
+              ${c.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(c.address)}" target="_blank" class="text-[10px] text-[#2dd4bf] underline">Maps</a>`:''}
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-[#f4c430] text-[#062217] font-black">${c.pts||0} Pts</span>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="chatCid='${c.id}';switchTab('chat')" class="btn-dark flex-1 py-1 text-[11px]">Chat</button>
+            ${c.udhar>0?`<button onclick="settleUdhar('${c.id}')" class="btn-mint px-2.5 py-1 text-[11px]">Settle</button>`:''}
+          </div>
+        </div>`).join('');
+    }
+    function renderPorters(){
+      const b=biz();
+      document.getElementById('porters-list').innerHTML=b.porters.map((p,i)=>`<div class="flex justify-between items-center bg-[#04160f] border border-[#185e43] rounded-xl px-3 py-2 text-xs"><b>${esc(p)}</b><button onclick="delPorter(${i})" class="text-red-400 font-bold">Remove</button></div>`).join('');
+    }
+    function addPorter(){ const i=document.getElementById('porter-inp'), v=i.value.trim(); if(!v) return; biz().porters.push(v); i.value=''; save(); renderPorters(); }
+    function delPorter(i){ biz().porters.splice(i,1); save(); renderPorters(); }
+
+    function renderWireless(){
+      const url=location.href.split('?')[0]+'?room='+state.room; document.getElementById('room-id-txt').textContent=state.room; document.getElementById('room-url').value=url;
+      const q=document.getElementById('room-qr'); q.innerHTML=''; try{ new QRCode(q,{text:url,width:140,height:140}); }catch(e){}
+      document.getElementById('test-sku').innerHTML=biz().products.map(p=>`<option value="${esc(p.sku)}">${esc(p.name)} (${esc(p.sku)})</option>`).join('');
+    }
+    function sendTestScan(){ const s=document.getElementById('test-sku').value; if(bc) bc.postMessage({sku:s}); handleScan(s,true); }
+    function renderSticker(){
+      const b=biz(), sel=document.getElementById('stk-select'); if(!b.products.length) return;
+      if(!sel.innerHTML) sel.innerHTML=b.products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+      const p=b.products.find(x=>x.id===sel.value)||b.products[0];
+      const img=document.getElementById('stk-img'); if(p.img){ img.src=p.img; img.classList.remove('hidden'); } else img.classList.add('hidden');
+      document.getElementById('stk-title').textContent=p.name; document.getElementById('stk-meta').textContent=p.sku+' | '+fmt(p.sell);
+      const q=document.getElementById('stk-qr'); q.innerHTML=''; try{ new QRCode(q,{text:p.sku,width:95,height:95}); }catch(e){}
+      try{ JsBarcode('#stk-bar',p.sku,{format:'CODE128',height:34,displayValue:false}); }catch(e){}
+    }
+    function renderReports(){
+      const b=biz(), rev=b.orders.reduce((s,o)=>s+o.total,0), cogs=b.orders.reduce((s,o)=>s+o.items.reduce((a,i)=>a+(i.buy||0)*i.qty,0),0);
+      document.getElementById('rep-rev').textContent=fmt(rev); document.getElementById('rep-cogs').textContent=fmt(cogs); document.getElementById('rep-profit').textContent=fmt(rev-cogs); document.getElementById('rep-udhar').textContent=fmt(b.customers.reduce((s,c)=>s+(c.udhar||0),0));
+    }
+    function renderEsewa(){ const b=biz(); document.getElementById('es-merch').value=b.esewaMerchant||''; document.getElementById('es-id').value=b.esewaId||''; if(b.esewaQr){ const i=document.getElementById('es-img'); i.src=b.esewaQr; i.classList.remove('hidden'); } }
+    function saveEsewa(){ const b=biz(); b.esewaMerchant=document.getElementById('es-merch').value; b.esewaId=document.getElementById('es-id').value; save(); toast('Saved'); }
+    document.getElementById('es-file').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; compressImage(f,420,u=>{ biz().esewaQr=u; save(); renderEsewa(); }); });
+    document.getElementById('admin-avatar-input').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; compressImage(f,240,u=>{ state.avatar=u; save(); render(); }); });
+
+    function renderSb(){ document.getElementById('sb-url').value=state.sbUrl||''; document.getElementById('sb-key').value=state.sbKey||''; }
+    function connectSb(){
+      state.sbUrl=document.getElementById('sb-url').value.trim(); state.sbKey=document.getElementById('sb-key').value.trim(); save(); render();
+      if(!state.sbUrl||!state.sbKey) return;
+      sb=window.supabase.createClient(state.sbUrl,state.sbKey);
+      if(sbChannel) sb.removeChannel(sbChannel);
+      if(sbScanChannel) sb.removeChannel(sbScanChannel);
+      sbChannel=sb.channel('shop_state_live').on('postgres_changes',{event:'*',schema:'public',table:'shop_state',filter:'id=eq.main'},p=>{ if(p.new?.payload){ state=p.new.payload; save(); render(); toast('Live synced'); } }).subscribe();
+      sbScanChannel=sb.channel('shop_scan_live').on('postgres_changes',{event:'*',schema:'public',table:'shop_state',filter:'id=eq.scan_'+state.room},p=>{ if(p.new?.payload?.sku) handleScan(p.new.payload.sku, true); }).subscribe();
+      pushSb();
+    }
+    async function pushSb(){ if(!sb) return toast('Connect first'); try{ await sb.from('shop_state').upsert({id:'main',payload:state,updated_at:new Date().toISOString()}); toast('Pushed'); }catch(e){ toast('Run SQL first'); } }
+    async function pullSb(){ if(!sb) return toast('Connect first'); try{ const {data}=await sb.from('shop_state').select('payload').eq('id','main').single(); if(data?.payload){ state=data.payload; save(); render(); toast('Pulled'); } }catch(e){ toast('Pull failed'); } }
+
+    function exportBackup(){ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='smartretail-backup.json'; a.click(); toast('Backup exported'); }
+    function importBackup(e){ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(Array.isArray(d.businesses)){ state=d; save(); render(); toast('Backup imported'); } }catch(err){ toast('Invalid JSON'); } }; r.readAsText(f); }
+    function copyVal(id){ copyText(document.getElementById(id).value); }
+    function copyText(t){ navigator.clipboard?.writeText(t); toast('Copied'); }
+    function openPrint(html){ document.getElementById('print-area').innerHTML=html; openModal('modal-print'); }
+    function printBox(id){ openPrint(document.getElementById(id).outerHTML); }
+
+    setInterval(()=>{ const n=new Date(); document.getElementById('live-clock').textContent=n.toLocaleTimeString('en-GB',{hour12:false}); document.getElementById('live-date').textContent=n.toLocaleDateString('en-GB'); },1000);
+
+    const joinRoom = new URLSearchParams(location.search).get('room');
+    render();
+    if (joinRoom) openRemoteScannerModal(joinRoom);
+  </script>
+</body>
+</html>
