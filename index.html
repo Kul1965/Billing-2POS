@@ -66,7 +66,7 @@
           <div class="min-w-0">
             <h1 id="hdr-biz-name" class="text-[15px] font-black text-[#f4c430] truncate leading-tight">SMART RETAIL MART</h1>
             <p id="hdr-biz-tagline" class="text-[10.5px] text-emerald-200 truncate italic">Har Saman Mein Bharosa, Har Bill Mein Bachat</p>
-            <div class="text-[9.5px] font-bold text-[#34d399] truncate">ADMIN: KUL PRASAD ACHARYA | Online</div>
+            <div class="text-[9.5px] font-bold text-[#34d399] truncate">ADMIN: KUL PRASAD ACHARYA | Local Device</div>
           </div>
         </div>
         <div class="shrink-0 flex items-center bg-[#08291c] border border-[#185e43] rounded-xl p-0.5 text-[10px] font-extrabold">
@@ -801,7 +801,11 @@
     function openPrint(html){ document.getElementById('print-area').innerHTML=html; openModal('modal-print'); }
     function printBox(id){ openPrint(document.getElementById(id).outerHTML); }
 
-    setInterval(()=>{ const n=new Date(); document.getElementById('live-clock').textContent=n.toLocaleTimeString('en-GB',{hour12:false}); document.getElementById('live-date').textContent=n.toLocaleDateString('en-GB'); },1000);
+    function updateLocalClock(){const n=new Date();const clock=document.getElementById('live-clock'),date=document.getElementById('live-date');if(clock)clock.textContent=n.toLocaleTimeString('en-GB',{hour12:false});if(date)date.textContent=n.toLocaleDateString('en-GB');}
+    updateLocalClock();
+    setInterval(updateLocalClock,1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateLocalClock();});
+    window.addEventListener('pageshow',updateLocalClock);
 
     if('serviceWorker' in navigator && location.protocol!=='file:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Offline worker registration failed',e)));
     const joinRoom = new URLSearchParams(location.search).get('room');
