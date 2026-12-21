@@ -231,6 +231,7 @@
         <button onclick="switchMore('porters')" data-m="porters" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Porters</button>
         <button onclick="switchMore('reports')" data-m="reports" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Profit/Loss</button>
         <button onclick="switchMore('esewa')" data-m="esewa" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">eSewa QR</button>
+        <button onclick="switchMore('settings')" data-m="settings" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Settings &amp; Data</button>
       </div>
 
       <div id="m-stock" class="m-panel space-y-2.5">
@@ -303,6 +304,9 @@
         <div class="flex justify-between"><span>Udhar Pending</span><b id="rep-udhar" class="text-amber-300">Rs 0</b></div>
       </div>
 
+      <div id="m-settings" class="m-panel hidden card-3d p-3.5 space-y-3"><h3 class="text-sm font-black text-[#f4c430]">Shop &amp; App Settings</h3>
+<label class="block text-xs">Shop name<input id="set-shop-name" class="inp mt-1"></label><label class="block text-xs">Tagline<input id="set-shop-tag" class="inp mt-1"></label><label class="block text-xs">Phone<input id="set-shop-phone" class="inp mt-1"></label><label class="block text-xs">Address<input id="set-shop-address" class="inp mt-1"></label>
+<button onclick="saveShopSettings()" class="btn-gold w-full py-2 text-xs">Save Shop &amp; Bill Details</button><div class="border-t border-[#185e43] pt-3 space-y-1.5"><h4 class="text-xs font-black text-[#f4c430]">Where is my data saved?</h4><div class="text-xs">Storage: <b id="storage-engine" class="text-[#34d399]">Checking…</b></div><div class="text-xs">Database: <b>smartretail_local_db</b></div><div class="text-xs">Store: <b>app_state / main</b></div><p class="text-[10px] text-emerald-200">Data isi mobile/browser ke private storage mein rehta hai. Bills GitHub par upload nahi hote. App uninstall ya browser data clear karne par data mit sakta hai. Safe copy ke liye Export Backup karein.</p><div class="grid grid-cols-2 gap-2"><button onclick="exportBackup()" class="btn-mint py-2 text-xs">Export Backup</button><label class="btn-dark py-2 text-xs text-center cursor-pointer">Import Backup<input type="file" accept="application/json" onchange="importBackup(event)" class="hidden"></label></div></div></div>
       <div id="m-esewa" class="m-panel hidden card-3d p-3.5 space-y-2">
         <h3 class="text-sm font-black text-[#f4c430]">Nepali eSewa QR Settings</h3>
         <input id="es-merch" placeholder="Merchant Name" class="inp">
@@ -494,7 +498,7 @@
     function switchMore(m){
       moreTab=m; document.querySelectorAll('.m-panel').forEach(p=>p.classList.add('hidden')); document.getElementById('m-'+m).classList.remove('hidden');
       document.querySelectorAll('.m-tab').forEach(b=>b.className = b.dataset.m===m ? 'm-tab btn-gold px-3 py-1.5 text-[11px] whitespace-nowrap' : 'm-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap');
-      if(m==='wireless') renderWireless(); if(m==='qrmaker') renderSticker(); if(m==='porters') renderPorters(); if(m==='reports') renderReports(); if(m==='esewa') renderEsewa();
+      if(m==='wireless') renderWireless(); if(m==='qrmaker') renderSticker(); if(m==='porters') renderPorters(); if(m==='reports') renderReports(); if(m==='esewa') renderEsewa(); if(m==='settings') renderShopSettings();
     }
     function switchBiz(id){ state.activeBiz=id; cat='ALL'; ordFilter='ALL'; chatCid=null; save(); render(); toast('Switched to '+biz().name); }
     function addBiz(){
@@ -519,7 +523,7 @@
       document.getElementById('kpi-stockval').textContent=fmt(b.products.reduce((s,p)=>s+(p.sell||0)*(p.stock||0),0));
       document.getElementById('kpi-biz-meta').textContent=state.businesses.length+' Businesses';
       document.getElementById('home-biz-list').innerHTML=state.businesses.map(x=>`<button onclick="switchBiz('${x.id}')" class="w-full text-left p-2.5 rounded-xl border ${x.id===state.activeBiz?'bg-[#104731] border-[#f4c430]':'bg-[#072619] border-[#185e43]'}"><div class="flex justify-between"><b class="text-xs text-[#f4c430] truncate">${esc(x.name)}</b><span class="text-[10px] text-[#34d399] shrink-0">${x.products.length} items</span></div><div class="text-[10.5px] text-emerald-200 truncate">${esc(x.tagline)}</div></button>`).join('');
-      renderBilling(); renderCart(); renderOrders(); renderChat(); renderStock(); renderMembers();
+      renderBilling(); renderCart(); renderOrders(); renderChat(); renderStock(); renderMembers(); if(tab==='more'&&moreTab==='settings')renderShopSettings();
     }
 
     async function startCam(mode){
@@ -623,7 +627,7 @@
       const ord={id:'ORD-'+Math.floor(1000+Math.random()*9000),customerId:cust?.id||'',customerName:cust?.name||'Walk-in',items:[...b.cart],total:tot,payment:payMode,status:'NEW',porter:'',time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
       b.cart.forEach(c=>{ const p=b.products.find(x=>x.id===c.id); if(p){ p.stock=Math.max(0,p.stock-c.qty); p.sold=(p.sold||0)+c.qty; } });
       if(cust){ cust.orders=(cust.orders||0)+1; cust.spent=(cust.spent||0)+tot; cust.pts=(cust.pts||0)+Math.floor(tot/20); if(payMode==='Udhar') cust.udhar=(cust.udhar||0)+tot; }
-      b.orders.unshift(ord); b.cart=[]; save(); render(); openPrint(`<div><b>${esc(b.name)}</b><br>${ord.id} | ${esc(ord.customerName)}<hr>${ord.items.map(i=>`<div>${i.qty}x ${esc(i.name)} - ${fmt(i.qty*i.price)}</div>`).join('')}<hr><b>Total: ${fmt(tot)}</b> (${payMode})</div>`);
+      b.orders.unshift(ord); b.cart=[]; save(); render(); openPrint(buildInvoiceHtml(b,ord));
     }
 
     function renderOrders(){
@@ -790,6 +794,8 @@
       const b=biz(), rev=b.orders.reduce((s,o)=>s+o.total,0), cogs=b.orders.reduce((s,o)=>s+o.items.reduce((a,i)=>a+(i.buy||0)*i.qty,0),0);
       document.getElementById('rep-rev').textContent=fmt(rev); document.getElementById('rep-cogs').textContent=fmt(cogs); document.getElementById('rep-profit').textContent=fmt(rev-cogs); document.getElementById('rep-udhar').textContent=fmt(b.customers.reduce((s,c)=>s+(c.udhar||0),0));
     }
+    function renderShopSettings(){const b=biz();document.getElementById('set-shop-name').value=b.name||'';document.getElementById('set-shop-tag').value=b.tagline||'';document.getElementById('set-shop-phone').value=b.phone||'';document.getElementById('set-shop-address').value=b.address||'';document.getElementById('storage-engine').textContent=localDb?'IndexedDB + localStorage backup':'localStorage fallback';}
+    function saveShopSettings(){const b=biz();b.name=document.getElementById('set-shop-name').value.trim()||b.name;b.tagline=document.getElementById('set-shop-tag').value.trim();b.phone=document.getElementById('set-shop-phone').value.trim();b.address=document.getElementById('set-shop-address').value.trim();save();render();renderShopSettings();toast('Shop and bill details saved');}
     function renderEsewa(){ const b=biz(); document.getElementById('es-merch').value=b.esewaMerchant||''; document.getElementById('es-id').value=b.esewaId||''; if(b.esewaQr){ const i=document.getElementById('es-img'); i.src=b.esewaQr; i.classList.remove('hidden'); } }
     function saveEsewa(){ const b=biz(); b.esewaMerchant=document.getElementById('es-merch').value; b.esewaId=document.getElementById('es-id').value; save(); toast('Saved'); }
     document.getElementById('es-file').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; compressImage(f,420,u=>{ biz().esewaQr=u; save(); renderEsewa(); }); });
@@ -799,6 +805,7 @@
     function importBackup(e){ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(Array.isArray(d.businesses)){ state=d; save(); render(); toast('Backup imported'); } }catch(err){ toast('Invalid JSON'); } }; r.readAsText(f); }
     function copyVal(id){ copyText(document.getElementById(id).value); }
     function copyText(t){ navigator.clipboard?.writeText(t); toast('Copied'); }
+    function buildInvoiceHtml(b,o){const sub=o.items.reduce((n,i)=>n+i.qty*i.price,0);return `<div style="font-family:Arial,sans-serif;color:#14251d;background:#fff;padding:16px;max-width:420px;margin:auto"><header style="text-align:center;border-bottom:2px solid #0f766e;padding-bottom:12px"><div style="font-size:22px;font-weight:900;color:#064e3b">${esc(b.name)}</div><div style="font-size:11px">${esc(b.tagline||'')}</div>${b.address?`<div style="font-size:11px">${esc(b.address)}</div>`:''}${b.phone?`<div style="font-size:11px">Phone: ${esc(b.phone)}</div>`:''}<div style="font-size:12px;font-weight:800;margin-top:8px">TAX INVOICE / BILL</div></header><div style="display:flex;justify-content:space-between;font-size:11px;margin:12px 0"><span>Bill: <b>${esc(o.id)}</b></span><span>Date: <b>${new Date().toLocaleDateString()}</b></span></div><div style="font-size:11px;margin-bottom:10px">Customer: <b>${esc(o.customerName)}</b></div><table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="background:#ecfdf5"><th style="padding:7px;text-align:left">Item</th><th style="padding:7px">Qty</th><th style="padding:7px;text-align:right">Rate</th><th style="padding:7px;text-align:right">Amount</th></tr></thead><tbody>${o.items.map(i=>`<tr><td style="padding:7px;border-top:1px solid #ddd">${esc(i.name)}</td><td style="padding:7px;text-align:center;border-top:1px solid #ddd">${i.qty}</td><td style="padding:7px;text-align:right;border-top:1px solid #ddd">${Number(i.price).toFixed(2)}</td><td style="padding:7px;text-align:right;border-top:1px solid #ddd">${(i.qty*i.price).toFixed(2)}</td></tr>`).join('')}</tbody></table><div style="margin-top:12px;border-top:2px solid #0f766e;padding-top:9px;text-align:right">Subtotal: <b>${fmt(sub)}</b><div style="font-size:19px;font-weight:900;color:#065f46;margin-top:5px">GRAND TOTAL: ${fmt(o.total)}</div></div><div style="font-size:11px;margin-top:8px">Payment: <b>${esc(o.payment)}</b></div><div style="text-align:center;border-top:1px dashed #94a3b8;margin-top:16px;padding-top:10px;font-size:11px">Thank you! Please visit again.</div></div>`;}
     function openPrint(html){ document.getElementById('print-area').innerHTML=html; openModal('modal-print'); }
     function printBox(id){ openPrint(document.getElementById(id).outerHTML); }
 
