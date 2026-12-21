@@ -1,4 +1,4 @@
-const CACHE_NAME='smartretail-pos-v1';
+const CACHE_NAME='smartretail-pos-v2';
 const CORE=['./','./index.html','./manifest.json','./icons/app-icon.svg'];
 const CDN=[
  'https://cdn.tailwindcss.com',
