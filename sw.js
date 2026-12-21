@@ -1,4 +1,4 @@
-const CACHE_NAME='smartretail-pos-v2';
+const CACHE_NAME='smartretail-pos-v3';
 const CORE=['./','./index.html','./manifest.json','./icons/app-icon.svg'];
 const CDN=[
  'https://cdn.tailwindcss.com',
@@ -8,18 +8,33 @@ const CDN=[
 ];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE_NAME);
- await Promise.all(CORE.map(url=>cache.add(url).catch(()=>null)));
- await Promise.all(CDN.map(async url=>{try{const response=await fetch(url,{mode:'cors',cache:'reload'});if(response.ok)await cache.put(url,response);}catch(e){}}));
+ for(const url of CORE){try{const response=await fetch(url,{cache:'reload'});if(response.ok)await cache.put(url,response);}catch(e){}}
+ for(const url of CDN){try{const response=await fetch(url,{mode:'cors',cache:'reload'});if(response.ok)await cache.put(url,response);}catch(e){}}
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('smartretail-pos-')&&k!==CACHE_NAME).map(k=>caches.delete(k)));await self.clients.claim();
+ const keys=await caches.keys();
+ await Promise.all(keys.filter(k=>k.startsWith('smartretail-pos-')&&k!==CACHE_NAME).map(k=>caches.delete(k)));
+ await self.clients.claim();
 })()));
 self.addEventListener('fetch',event=>{
- const req=event.request;if(req.method!=='GET')return;
+ const req=event.request;
+ if(req.method!=='GET')return;
  const url=new URL(req.url);
  if(req.mode==='navigate'){
-  event.respondWith((async()=>{try{const response=await fetch(req);const cache=await caches.open(CACHE_NAME);cache.put('./index.html',response.clone());return response;}catch(e){return (await caches.match(req))||(await caches.match('./index.html'))||Response.error();}})());return;
+  event.respondWith((async()=>{
+   try{const response=await fetch(req);if(response&&response.ok){const cache=await caches.open(CACHE_NAME);await cache.put('./index.html',response.clone());}return response;}
+   catch(e){return (await caches.match(req))||(await caches.match('./index.html'))||Response.error();}
+  })());
+  return;
  }
- event.respondWith((async()=>{const cached=await caches.match(req);if(cached)return cached;try{const response=await fetch(req);if(response&&response.ok){const cache=await caches.open(CACHE_NAME);cache.put(req,response.clone());}return response;}catch(e){return cached||Response.error();}})());
+ event.respondWith((async()=>{
+  const cached=await caches.match(req);
+  if(cached)return cached;
+  try{
+   const response=await fetch(req);
+   if(response&&response.ok){const cache=await caches.open(CACHE_NAME);await cache.put(req,response.clone());}
+   return response;
+  }catch(e){return Response.error();}
+ })());
 });
