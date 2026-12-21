@@ -4,12 +4,17 @@
   <meta charset="UTF-8">
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#051d14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/app-icon.svg">
   <title>SmartRetail Pro - Multi-Business POS</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -226,7 +231,6 @@
         <button onclick="switchMore('porters')" data-m="porters" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Porters</button>
         <button onclick="switchMore('reports')" data-m="reports" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Profit/Loss</button>
         <button onclick="switchMore('esewa')" data-m="esewa" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">eSewa QR</button>
-        <button onclick="switchMore('supabase')" data-m="supabase" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Supabase</button>
       </div>
 
       <div id="m-stock" class="m-panel space-y-2.5">
@@ -303,29 +307,7 @@
         <button onclick="saveEsewa()" class="btn-gold w-full py-2 text-xs">Save eSewa QR</button>
       </div>
 
-      <div id="m-supabase" class="m-panel hidden card-3d p-3.5 space-y-2">
-        <h3 class="text-sm font-black text-[#f4c430]">Supabase Live Sync</h3>
-        <input id="sb-url" placeholder="Supabase Project URL" class="inp font-mono text-xs">
-        <input id="sb-key" type="password" placeholder="Supabase Anon Key" class="inp font-mono text-xs">
-        <div class="grid grid-cols-3 gap-1.5">
-          <button onclick="connectSb()" class="btn-gold py-2 text-xs">Connect</button>
-          <button onclick="pushSb()" class="btn-mint py-2 text-xs">Push</button>
-          <button onclick="pullSb()" class="btn-dark py-2 text-xs">Pull</button>
-        </div>
-        <div class="bg-[#04160f] border border-[#185e43] rounded-xl p-2">
-          <div class="flex justify-between text-[10.5px] font-bold text-[#f4c430] mb-1">
-            <span>SQL Setup (Run once in Supabase SQL Editor)</span>
-            <button onclick="copyText(document.getElementById('sb-sql').textContent)" class="text-[#34d399] underline">Copy SQL</button>
-          </div>
-          <pre id="sb-sql" class="text-[9.5px] font-mono text-emerald-200 overflow-x-auto">create table if not exists public.shop_state (
-  id text primary key,
-  payload jsonb not null,
-  updated_at timestamptz default now()
-);
-grant usage on schema public to anon, authenticated;
-grant select, insert, update on table public.shop_state to anon, authenticated;</pre>
-        </div>
-      </div>
+
     </section>
   </main>
 
@@ -423,7 +405,7 @@ grant select, insert, update on table public.shop_state to anon, authenticated;<
       ne: { navHome:'गृह', navBilling:'बिलिङ', navCart:'कार्ट', navOrders:'अर्डर', navChat:'च्याट', navMore:'थप', todaySales:'आजको बिक्री', totalOrders:'जम्मा अर्डर', pending:'पोर्टर बाँकी', stockValue:'स्टक मूल्य', quickActions:'छिटो काम', newBill:'+ नयाँ बिल', scanQr:'स्क्यान बिल', scanAddStock:'स्कैन + स्टक', addCust:'+ ग्राहक', allBiz:'सबै व्यापार', billingTitle:'QR बिलिङ', cartTitle:'कार्ट', completeBill:'बिल पूरा गर्नुहोस्', ordersTitle:'अर्डर र पोर्टर' }
     };
     const seed = {
-      lang:'en', activeBiz:'b1', avatar:'', room:'SRM-1693', alert:true, sbUrl:'', sbKey:'',
+      lang:'en', activeBiz:'b1', avatar:'', room:'SRM-1693', alert:true,
       businesses: [
         { id:'b1', name:'SMART RETAIL MART', tagline:'Har Saman Mein Bharosa, Har Bill Mein Bachat', currency:'Rs', esewaMerchant:'Smart Retail Mart', esewaId:'9841000000', esewaQr:'', porters:['Raju Acharya','Bikash Thapa'], customStatuses:[],
           products:[
@@ -443,13 +425,20 @@ grant select, insert, update on table public.shop_state to anon, authenticated;<
       ]
     };
     let state = JSON.parse(localStorage.getItem(KEY) || 'null') || seed;
+    const DB_NAME='smartretail_local_db', DB_STORE='app_state', DB_VERSION=1;
+    let localDb=null;
+    function openLocalDb(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window))return reject(new Error('IndexedDB unavailable'));const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(DB_STORE))req.result.createObjectStore(DB_STORE);};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+    function readLocalState(db){return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readonly');const req=tx.objectStore(DB_STORE).get('main');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);});}
+    function writeLocalState(){if(!localDb)return;try{const tx=localDb.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put(state,'main');tx.onerror=()=>console.warn('IndexedDB save failed',tx.error);}catch(e){console.warn('IndexedDB save failed',e);}}
+    async function initialiseLocalDatabase(){try{localDb=await openLocalDb();const stored=await readLocalState(localDb);if(stored&&Array.isArray(stored.businesses)){state=stored;try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}render();}else writeLocalState();toast('Local database ready');}catch(e){console.warn('IndexedDB unavailable; using localStorage fallback',e);toast('Local storage mode');}}
+    initialiseLocalDatabase();
     let tab='home', moreTab='stock', cat='ALL', ordFilter='ALL', chatCid=null, payMode='Cash', lowOnly=false, tempProdImg='';
-    let lastScan=0, lastRemoteScan=0, camMode=null, stream=null, timer=null, remStream=null, remTimer=null, sb=null, sbChannel=null, sbScanChannel=null;
+    let lastScan=0, lastRemoteScan=0, camMode=null, stream=null, timer=null, remStream=null, remTimer=null;
     const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('sr_scan') : null;
     if (bc) bc.onmessage = e => { if (e.data?.sku) handleScan(e.data.sku, true); };
 
     const biz = () => state.businesses.find(x => x.id === state.activeBiz) || state.businesses[0];
-    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){ toast('Storage full - use smaller image'); } };
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); writeLocalState(); } catch(e){ toast('Storage full - use smaller image'); } };
     const toast = m => { const e=document.getElementById('toast'); e.textContent=m; e.classList.remove('hidden'); clearTimeout(window._t); window._t=setTimeout(()=>e.classList.add('hidden'),2200); };
     const openModal = id => document.getElementById(id).classList.remove('hidden');
     const closeModal = id => document.getElementById(id).classList.add('hidden');
@@ -483,7 +472,7 @@ grant select, insert, update on table public.shop_state to anon, authenticated;<
     function switchMore(m){
       moreTab=m; document.querySelectorAll('.m-panel').forEach(p=>p.classList.add('hidden')); document.getElementById('m-'+m).classList.remove('hidden');
       document.querySelectorAll('.m-tab').forEach(b=>b.className = b.dataset.m===m ? 'm-tab btn-gold px-3 py-1.5 text-[11px] whitespace-nowrap' : 'm-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap');
-      if(m==='wireless') renderWireless(); if(m==='qrmaker') renderSticker(); if(m==='porters') renderPorters(); if(m==='reports') renderReports(); if(m==='esewa') renderEsewa(); if(m==='supabase') renderSb();
+      if(m==='wireless') renderWireless(); if(m==='qrmaker') renderSticker(); if(m==='porters') renderPorters(); if(m==='reports') renderReports(); if(m==='esewa') renderEsewa();
     }
     function switchBiz(id){ state.activeBiz=id; cat='ALL'; ordFilter='ALL'; chatCid=null; save(); render(); toast('Switched to '+biz().name); }
     function addBiz(){
@@ -498,7 +487,7 @@ grant select, insert, update on table public.shop_state to anon, authenticated;<
       const b=biz();
       document.getElementById('hdr-biz-name').textContent=b.name;
       document.getElementById('hdr-biz-tagline').textContent=b.tagline;
-      document.getElementById('cloud-pill').textContent=(state.sbUrl&&state.sbKey)?'Cloud: Live':'Local Mode';
+      document.getElementById('cloud-pill').textContent='Offline Ready';
       document.getElementById('biz-pills').innerHTML=state.businesses.map(x=>`<button onclick="switchBiz('${x.id}')" class="px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold whitespace-nowrap ${x.id===state.activeBiz?'btn-gold':'btn-dark'}">${esc(x.name)}</button>`).join('');
       document.getElementById('cart-badge').textContent=b.cart.reduce((s,i)=>s+i.qty,0);
       if(state.avatar){ document.getElementById('admin-avatar-img').src=state.avatar; document.getElementById('admin-avatar-img').classList.remove('hidden'); document.getElementById('admin-avatar-text').classList.add('hidden'); }
@@ -769,20 +758,6 @@ grant select, insert, update on table public.shop_state to anon, authenticated;<
     document.getElementById('es-file').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; compressImage(f,420,u=>{ biz().esewaQr=u; save(); renderEsewa(); }); });
     document.getElementById('admin-avatar-input').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; compressImage(f,240,u=>{ state.avatar=u; save(); render(); }); });
 
-    function renderSb(){ document.getElementById('sb-url').value=state.sbUrl||''; document.getElementById('sb-key').value=state.sbKey||''; }
-    function connectSb(){
-      state.sbUrl=document.getElementById('sb-url').value.trim(); state.sbKey=document.getElementById('sb-key').value.trim(); save(); render();
-      if(!state.sbUrl||!state.sbKey) return;
-      sb=window.supabase.createClient(state.sbUrl,state.sbKey);
-      if(sbChannel) sb.removeChannel(sbChannel);
-      if(sbScanChannel) sb.removeChannel(sbScanChannel);
-      sbChannel=sb.channel('shop_state_live').on('postgres_changes',{event:'*',schema:'public',table:'shop_state',filter:'id=eq.main'},p=>{ if(p.new?.payload){ state=p.new.payload; save(); render(); toast('Live synced'); } }).subscribe();
-      sbScanChannel=sb.channel('shop_scan_live').on('postgres_changes',{event:'*',schema:'public',table:'shop_state',filter:'id=eq.scan_'+state.room},p=>{ if(p.new?.payload?.sku) handleScan(p.new.payload.sku, true); }).subscribe();
-      pushSb();
-    }
-    async function pushSb(){ if(!sb) return toast('Connect first'); try{ await sb.from('shop_state').upsert({id:'main',payload:state,updated_at:new Date().toISOString()}); toast('Pushed'); }catch(e){ toast('Run SQL first'); } }
-    async function pullSb(){ if(!sb) return toast('Connect first'); try{ const {data}=await sb.from('shop_state').select('payload').eq('id','main').single(); if(data?.payload){ state=data.payload; save(); render(); toast('Pulled'); } }catch(e){ toast('Pull failed'); } }
-
     function exportBackup(){ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='smartretail-backup.json'; a.click(); toast('Backup exported'); }
     function importBackup(e){ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(Array.isArray(d.businesses)){ state=d; save(); render(); toast('Backup imported'); } }catch(err){ toast('Invalid JSON'); } }; r.readAsText(f); }
     function copyVal(id){ copyText(document.getElementById(id).value); }
@@ -792,6 +767,7 @@ grant select, insert, update on table public.shop_state to anon, authenticated;<
 
     setInterval(()=>{ const n=new Date(); document.getElementById('live-clock').textContent=n.toLocaleTimeString('en-GB',{hour12:false}); document.getElementById('live-date').textContent=n.toLocaleDateString('en-GB'); },1000);
 
+    if('serviceWorker' in navigator && location.protocol!=='file:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Offline worker registration failed',e)));
     const joinRoom = new URLSearchParams(location.search).get('room');
     render();
     if (joinRoom) openRemoteScannerModal(joinRoom);
