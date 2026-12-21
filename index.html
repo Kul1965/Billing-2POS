@@ -252,7 +252,12 @@
 
       <div id="m-wireless" class="m-panel hidden card-3d p-4 text-center space-y-2.5">
         <h3 class="text-sm font-black text-[#f4c430]">Wireless Mobile Scanner</h3>
-        <p class="text-[11px] text-emerald-200">Dusre phone par link khol kar camera se SKU scan karein</p>
+        <p class="text-[11px] text-emerald-200">Same Wi-Fi / hotspot par multiple phones ko direct POS se pair karein. Pair hone ke baad scan local network se aayega.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="openLanPair('host')" class="btn-gold py-2 text-xs">Main POS · Add Scanner</button>
+          <button onclick="openLanPair('scanner')" class="btn-mint py-2 text-xs">This Phone · Connect</button>
+        </div>
+        <div id="lan-peer-status" class="text-[10px] text-emerald-200">No mobile scanners connected</div>
         <div class="text-xs font-mono text-[#2dd4bf]">Room ID: <b id="room-id-txt">SRM-1693</b></div>
         <div id="room-qr" class="bg-white p-2.5 rounded-2xl inline-block mx-auto"></div>
         <div class="flex gap-1.5"><input id="room-url" readonly class="inp text-xs font-mono"><button onclick="copyVal('room-url')" class="btn-gold px-3 text-xs">Copy</button></div>
@@ -377,6 +382,21 @@
     </div>
   </div>
 
+  <div id="modal-lan-pair" class="hidden fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-3 no-print">
+    <div class="card-3d w-full max-w-sm p-3 space-y-2.5 text-center">
+      <h3 class="text-sm font-black text-[#f4c430]" id="lan-title">Connect Scanner</h3>
+      <p class="text-[10px] text-emerald-200" id="lan-help">Keep both phones on the same Wi-Fi or hotspot.</p>
+      <video id="lan-video" playsinline muted class="w-full max-h-40 rounded-xl bg-black border border-[#185e43] hidden"></video>
+      <div id="lan-qr" class="bg-white rounded-xl p-2 mx-auto inline-block"></div>
+      <textarea id="lan-signal" class="inp text-[10px] font-mono" rows="3" placeholder="Pairing code appears here"></textarea>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="lan-primary" onclick="lanPrimaryAction()" class="btn-gold py-2 text-xs">Start</button>
+        <button onclick="lanScanCode()" class="btn-mint py-2 text-xs">Scan QR</button>
+      </div>
+      <div id="lan-status" class="text-[10px] text-emerald-200">Not connected</div>
+      <button onclick="closeLanPair()" class="btn-dark w-full py-2 text-xs">Close</button>
+    </div>
+  </div>
   <div id="modal-remote-scan" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 no-print">
     <div class="card-3d w-full max-w-sm p-4 space-y-3 text-center">
       <div class="text-xs font-mono text-[#2dd4bf]">Room: <b id="rem-room-lbl">SRM-1693</b></div>
@@ -434,6 +454,8 @@
     initialiseLocalDatabase();
     let tab='home', moreTab='stock', cat='ALL', ordFilter='ALL', chatCid=null, payMode='Cash', lowOnly=false, tempProdImg='';
     let lastScan=0, lastRemoteScan=0, camMode=null, stream=null, timer=null, remStream=null, remTimer=null;
+    let lanRole=null, lanPc=null, lanChannel=null, lanScanStream=null, lanScanTimer=null, lanScanStage=''; 
+    const lanPeers=new Set();
     const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('sr_scan') : null;
     if (bc) bc.onmessage = e => { if (e.data?.sku) handleScan(e.data.sku, true); };
 
@@ -734,6 +756,20 @@
     function addPorter(){ const i=document.getElementById('porter-inp'), v=i.value.trim(); if(!v) return; biz().porters.push(v); i.value=''; save(); renderPorters(); }
     function delPorter(i){ biz().porters.splice(i,1); save(); renderPorters(); }
 
+    function updateLanPeerStatus(){const n=lanPeers.size;const el=document.getElementById('lan-peer-status');if(el)el.textContent=n? n+' mobile scanner connection(s) ready':'No mobile scanners connected';}
+    function waitIce(pc){return new Promise(resolve=>{if(pc.iceGatheringState==='complete')return resolve();const done=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',done);resolve();}};pc.addEventListener('icegatheringstatechange',done);setTimeout(resolve,12000);});}
+    function showLanQr(value){const q=document.getElementById('lan-qr');q.innerHTML='';document.getElementById('lan-signal').value=value;try{new QRCode(q,{text:value,width:220,height:220});}catch(e){document.getElementById('lan-status').textContent='QR unavailable; use pairing text.';}}
+    function attachLanChannel(ch){lanChannel=ch;ch.onopen=()=>{lanPeers.add(ch);document.getElementById('lan-status').textContent='Connected · ready to scan';updateLanPeerStatus();if(lanRole==='scanner')startLanProductScan();};ch.onclose=()=>{lanPeers.delete(ch);updateLanPeerStatus();};ch.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.sku)handleScan(d.sku,true);}catch(err){}};}
+    function openLanPair(role){lanRole=role;lanPc=null;lanChannel=null;document.getElementById('lan-qr').innerHTML='';document.getElementById('lan-signal').value='';document.getElementById('lan-video').classList.add('hidden');document.getElementById('lan-title').textContent=role==='host'?'Main POS · Pair a Scanner':'Scanner Phone · Connect to POS';document.getElementById('lan-help').textContent=role==='host'?'Tap Scan QR and point this phone at the scanner phone’s OFFER QR.':'Tap Start to create an offer QR. Show it to the main POS phone.';document.getElementById('lan-status').textContent='Same Wi-Fi / hotspot required. Pairing uses a direct peer connection.';document.getElementById('lan-primary').textContent=role==='host'?'Use Answer':'Create Offer';openModal('modal-lan-pair');if(role==='scanner')createLanOffer();}
+    async function createLanOffer(){try{lanPc=new RTCPeerConnection({iceServers:[]});const ch=lanPc.createDataChannel('pos-scan');attachLanChannel(ch);const offer=await lanPc.createOffer();await lanPc.setLocalDescription(offer);await waitIce(lanPc);showLanQr(JSON.stringify(lanPc.localDescription));document.getElementById('lan-status').textContent='Offer ready · show this QR to Main POS';}catch(e){document.getElementById('lan-status').textContent='Could not create offer: '+e.message;}}
+    async function acceptLanOffer(raw){try{const offer=JSON.parse(raw);if(!offer?.type||!offer?.sdp)throw Error('Invalid offer QR');if(lanPc)lanPc.close();lanPc=new RTCPeerConnection({iceServers:[]});lanPc.ondatachannel=e=>attachLanChannel(e.channel);await lanPc.setRemoteDescription(offer);const answer=await lanPc.createAnswer();await lanPc.setLocalDescription(answer);await waitIce(lanPc);showLanQr(JSON.stringify(lanPc.localDescription));document.getElementById('lan-status').textContent='Answer ready · show this QR to scanner phone';}catch(e){document.getElementById('lan-status').textContent='Offer failed: '+e.message;}}
+    async function acceptLanAnswer(raw){try{const answer=JSON.parse(raw);if(!answer?.type||!answer?.sdp)throw Error('Invalid answer QR');await lanPc.setRemoteDescription(answer);document.getElementById('lan-status').textContent='Answer received · connecting…';}catch(e){document.getElementById('lan-status').textContent='Answer failed: '+e.message;}}
+    async function lanScanCode(){if(!('BarcodeDetector' in window)){document.getElementById('lan-status').textContent='QR camera scan unsupported; paste pairing text into the box.';return;}try{stopLanScanCamera();const v=document.getElementById('lan-video');v.classList.remove('hidden');lanScanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=lanScanStream;await v.play();const det=new BarcodeDetector({formats:['qr_code']});lanScanStage=lanRole==='host'?'offer':'answer';lanScanTimer=setInterval(async()=>{try{const found=await det.detect(v);if(found[0]?.rawValue){stopLanScanCamera();if(lanScanStage==='offer')await acceptLanOffer(found[0].rawValue);else await acceptLanAnswer(found[0].rawValue);}}catch(e){}},400);document.getElementById('lan-status').textContent='Point camera at the other phone’s pairing QR.';}catch(e){document.getElementById('lan-status').textContent='Camera unavailable: '+e.message;}}
+    function lanPrimaryAction(){const raw=document.getElementById('lan-signal').value.trim();if(lanRole==='host'){if(raw)acceptLanOffer(raw);else lanScanCode();}else{if(raw)acceptLanAnswer(raw);else createLanOffer();}}
+    function stopLanScanCamera(){clearInterval(lanScanTimer);if(lanScanStream){lanScanStream.getTracks().forEach(t=>t.stop());lanScanStream=null;}const v=document.getElementById('lan-video');if(v){v.pause();v.srcObject=null;v.classList.add('hidden');}}
+    function startLanProductScan(){stopLanScanCamera();if(!lanChannel||lanChannel.readyState!=='open')return;try{lanScanStream=null;navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(async st=>{lanScanStream=st;const v=document.getElementById('lan-video');v.classList.remove('hidden');v.srcObject=st;await v.play();if(!('BarcodeDetector' in window)){document.getElementById('lan-status').textContent='Connected · enter SKU manually below';return;}const det=new BarcodeDetector({formats:['qr_code','code_128','ean_13','ean_8']});lanScanTimer=setInterval(async()=>{try{const found=await det.detect(v);if(found[0]?.rawValue&&lanChannel?.readyState==='open')lanChannel.send(JSON.stringify({sku:found[0].rawValue}));}catch(e){}},450);}).catch(e=>document.getElementById('lan-status').textContent='Connected · camera permission needed to scan');}catch(e){}}
+    function closeLanPair(){closeModal('modal-lan-pair');}
+    function sendLanSku(){const sku=document.getElementById('lan-signal').value.trim();if(!sku)return;if(lanChannel?.readyState==='open')lanChannel.send(JSON.stringify({sku}));else document.getElementById('lan-status').textContent='Scanner is not connected yet.';}
     function renderWireless(){
       const url=location.href.split('?')[0]+'?room='+state.room; document.getElementById('room-id-txt').textContent=state.room; document.getElementById('room-url').value=url;
       const q=document.getElementById('room-qr'); q.innerHTML=''; try{ new QRCode(q,{text:url,width:140,height:140}); }catch(e){}
