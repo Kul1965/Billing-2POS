@@ -575,11 +575,12 @@
     function closeRemoteScannerModal(){ stopRemoteCamera(); closeModal('modal-remote-scan'); }
     function sendRemoteScan(){ const i=document.getElementById('rem-sku-inp'); if(!i.value.trim()) return; pushRemoteSku(i.value.trim()); i.value=''; }
     async function pushRemoteSku(sku){
-      const now=Date.now(); if(now-lastRemoteScan<2000) return; lastRemoteScan=now;
-      if(bc) bc.postMessage({sku, room:state.room});
-      handleScan(sku, true);
+       const now=Date.now(); if(now-lastRemoteScan<2000) return; lastRemoteScan=now;
+       if(bc) bc.postMessage({sku, room:state.room});
+       handleScan(sku, true);
+     }
 
-    function renderBilling(){
+     function renderBilling(){
       const b=biz(), q=(document.getElementById('bill-search').value||'').toLowerCase();
       const cats=['ALL',...new Set(b.products.map(p=>p.cat))];
       document.getElementById('bill-cats').innerHTML=cats.map(c=>`<button onclick="cat='${esc(c)}';renderBilling()" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold whitespace-nowrap ${cat===c?'btn-gold':'btn-dark'}">${c}</button>`).join('');
