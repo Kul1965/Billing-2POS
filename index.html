@@ -842,12 +842,23 @@
       document.querySelectorAll('.customer-panel').forEach(el=>el.classList.toggle('hidden',el.id!=='cpanel-'+panel));
       document.querySelectorAll('.cpanel-btn').forEach(el=>{const active=el.dataset.cpanel===panel;el.className='cpanel-btn '+(active?'btn-gold':'btn-dark')+' rounded-xl py-2 text-[10px]';});
     }
-    function savePortalRating(orderId,rating){
+    function choosePortalRating(orderId,rating){
       if(!customerPortalShared)return;
-      const key='smartpos_customer_ratings_'+(customerPortalShared.phone||customerPortalShared.name||'guest');
+      const key='smartpos_customer_ratings_'+(customerPortalShared.phone||'guest');
       let ratings={};try{ratings=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){}
-      ratings[orderId]=rating;localStorage.setItem(key,JSON.stringify(ratings));
-      toast('Rating saved on this device');renderCustomerPortal();
+      const old=ratings[orderId];ratings[orderId]={rating:Number(rating),review:typeof old==='object'?(old.review||''):'',submittedAt:typeof old==='object'?(old.submittedAt||0):0};
+      localStorage.setItem(key,JSON.stringify(ratings));renderCustomerPortal();
+    }
+    function submitPortalRating(orderId){
+      if(!customerPortalShared){toast('Customer link not available');return;}
+      const key='smartpos_customer_ratings_'+(customerPortalShared.phone||'guest');
+      let ratings={};try{ratings=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){}
+      const current=ratings[orderId];const rating=typeof current==='object'?Number(current.rating||0):Number(current||0);
+      const field=document.getElementById('portal-review-'+orderId),review=(field?.value||'').trim();
+      if(!rating){toast('Please select stars first');return;}
+      ratings[orderId]={rating,review,submittedAt:Date.now()};
+      try{localStorage.setItem(key,JSON.stringify(ratings));toast('धन्यवाद! Rating यस फोनमा सुरक्षित भयो।');renderCustomerPortal();}
+      catch(e){toast('Rating save भएन, storage जाँच्नुहोस्');}
     }
     function renderCustomerPortal(){
       if(customerPortalShared){
@@ -860,8 +871,10 @@
         document.getElementById('portal-orders-list').innerHTML=bills.length?bills.map(o=>'<div class="rounded-xl border border-[#185e43] bg-[#04160f] p-2.5"><div class="flex justify-between"><b class="text-xs text-[#f4c430]">'+esc(o.id)+'</b><span class="text-xs">'+esc(o.status||'NEW')+'</span></div><div class="text-[10px] text-emerald-200">Porter: '+esc(o.porter||'Not assigned')+' · '+esc(o.time||'')+'</div><b class="text-xs">'+fmt(o.total)+'</b></div>').join(''):'<div class="text-xs">No orders yet.</div>';
         document.getElementById('portal-home-summary').textContent=bills.length+' recent orders · '+fmt(bills.reduce((n,x)=>n+Number(x.total||0),0))+' total in this link';
         document.getElementById('portal-chat-list').innerHTML=(p.chat||[]).length?(p.chat||[]).map(m=>'<div class="flex '+(m.from==='shop'?'justify-start':'justify-end')+'"><div class="rounded-xl px-3 py-2 text-xs '+(m.from==='shop'?'bg-[#0d3e2b] border border-[#185e43]':'bg-[#f4c430] text-[#062217]')+'">'+esc(m.text)+'</div></div>').join(''):'<div class="text-xs text-emerald-200">No messages yet.</div>';
-        const localRatingKey='smartpos_customer_ratings_'+(p.phone||p.name||'guest');let localRatings={};try{localRatings=JSON.parse(localStorage.getItem(localRatingKey)||'{}')}catch(e){}
-        document.getElementById('portal-rating-list').innerHTML=bills.length?bills.map(o=>{const rating=Number(localRatings[o.id]||o.rating||0);return '<div class="rounded-xl border border-[#185e43] bg-[#04160f] p-2.5"><b class="text-xs">'+esc(o.id)+'</b><div class="flex gap-1 mt-1">'+[1,2,3,4,5].map(n=>'<button onclick="savePortalRating(&quot;'+esc(o.id)+'&quot;,'+n+')" class="text-xl '+(rating>=n?'text-[#f4c430]':'text-emerald-900')+'">★</button>').join('')+'</div><div class="text-[10px] text-emerald-200">'+(rating?'Saved rating: '+rating+'/5':'Tap a star to rate')+'</div><p class="text-[10px] text-amber-200 mt-1">Saved on this phone only until online sync is connected.</p></div>'}).join(''):'<div class="text-xs">A purchase is needed before rating.</div>';
+        const localRatingKey='smartpos_customer_ratings_'+(p.phone||'guest');let localRatings={};try{localRatings=JSON.parse(localStorage.getItem(localRatingKey)||'{}')}catch(e){}
+        const submittedRatings=bills.map(o=>{const v=localRatings[o.id];return typeof v==='object'?Number(v.rating||0):Number(v||0)}).filter(Boolean);
+        document.getElementById('portal-rating').textContent=submittedRatings.length?(submittedRatings.reduce((a,b)=>a+b,0)/submittedRatings.length).toFixed(1)+' ★':'—';
+        document.getElementById('portal-rating-list').innerHTML=bills.length?bills.map(o=>{const v=localRatings[o.id];const rating=typeof v==='object'?Number(v.rating||0):Number(v||0);const review=typeof v==='object'?(v.review||''):'';const submitted=typeof v==='object'&&v.submittedAt;return '<div class="rounded-xl border border-[#185e43] bg-[#04160f] p-3 space-y-2"><div class="flex items-center justify-between"><b class="text-xs">'+esc(o.id)+'</b><span class="text-[10px] text-emerald-200">'+(submitted?'Submitted':'Not submitted')+'</span></div><div class="text-xs text-emerald-100">How was your purchase?</div><div class="flex gap-2">'+[1,2,3,4,5].map(n=>'<button onclick="choosePortalRating(&quot;'+esc(o.id)+'&quot;,'+n+')" aria-label="'+n+' stars" class="text-2xl '+(rating>=n?'text-[#f4c430]':'text-emerald-900')+'">★</button>').join('')+'</div><textarea id="portal-review-'+esc(o.id)+'" class="inp min-h-[64px]" placeholder="Write your review...">'+esc(review)+'</textarea><button onclick="submitPortalRating(&quot;'+esc(o.id)+'&quot;)" class="btn-gold w-full py-2 text-xs">Submit Rating &amp; Review</button><p class="text-[10px] text-amber-200">अहिले यस फोनमा सुरक्षित हुन्छ। Admin मा पठाउन पछि Online Sync जोडिनेछ।</p></div>'}).join(''):'<div class="text-xs">A purchase is needed before rating.</div>';
 
         document.getElementById('portal-esewa').innerHTML='';document.getElementById('portal-esewa-meta').textContent='';switchCustomerPanel('home');return;
       }
