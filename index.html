@@ -158,11 +158,15 @@
           <button onclick="clearCart()" class="text-[11px] font-bold text-red-400">Clear</button>
         </div>
         <div id="cart-list" class="space-y-1.5"></div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <select id="cart-cust" class="inp"></select>
-          <input id="cart-disc" type="number" value="0" min="0" oninput="calcCart()" placeholder="Discount" class="inp">
-          <input id="cart-gst" type="number" value="0" min="0" max="100" oninput="calcCart()" placeholder="GST %" class="inp">
+        <div class="rounded-xl border border-[#185e43] bg-[#04160f] p-2.5 space-y-2">
+          <b class="text-xs text-[#f4c430]">ग्राहक विवरण / Customer</b>
+          <select id="cart-cust" onchange="loadCartCustomer(this.value)" class="inp"><option value="">नयाँ ग्राहक / Walk-in</option></select>
+          <div class="grid grid-cols-2 gap-2"><input id="cart-cust-name" placeholder="ग्राहकको नाम" class="inp"><input id="cart-cust-phone" type="tel" placeholder="फोन नम्बर" class="inp"></div>
+          <input id="cart-cust-address" placeholder="ठेगाना / Address" class="inp">
+          <label class="flex items-center gap-2 text-[11px] text-emerald-200">तस्बिर <input id="cart-cust-image" type="file" accept="image/*" class="min-w-0 flex-1 text-[10px]"><span id="cart-cust-image-status">Optional</span></label>
+          <div class="text-[10px] text-emerald-200">बिल पूरा गर्दा ग्राहक स्वतः सुरक्षित हुनेछ।</div>
         </div>
+        <div class="grid grid-cols-2 gap-2"><input id="cart-disc" type="number" value="0" min="0" oninput="calcCart()" placeholder="Discount" class="inp"><input id="cart-gst" type="number" value="0" min="0" max="100" oninput="calcCart()" placeholder="GST %" class="inp"></div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           <button onclick="setPay('Cash')" data-pay="Cash" class="pay-btn btn-dark py-2 text-xs">Cash</button>
           <button onclick="setPay('Nepali eSewa QR')" data-pay="Nepali eSewa QR" class="pay-btn btn-dark py-2 text-xs">Nepali eSewa QR</button>
@@ -418,7 +422,7 @@
   <div id="modal-print" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
     <div class="card-3d w-full max-w-xs p-3 space-y-2.5">
       <div id="print-area" class="bg-white text-slate-900 rounded-xl p-3 text-xs font-mono"></div>
-      <div class="flex gap-2 no-print"><button onclick="window.print()" class="btn-gold flex-1 py-2 text-xs">Print</button><button onclick="closeModal('modal-print')" class="btn-dark px-4 py-2 text-xs">Close</button></div>
+      <div class="grid grid-cols-2 gap-2 no-print"><button onclick="window.print()" class="btn-gold py-2 text-xs">Print Bill</button><button onclick="shareLatestInvoice()" class="btn-mint py-2 text-xs">ग्राहकलाई मेसेज पठाउनुहोस्</button></div><button onclick="closeModal('modal-print')" class="btn-dark w-full py-2 text-xs no-print">Close</button>
     </div>
   </div>
 
@@ -458,7 +462,8 @@
     async function initialiseLocalDatabase(){try{localDb=await openLocalDb();const stored=await readLocalState(localDb);if(stored&&Array.isArray(stored.businesses)){state=stored;try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}render();}else writeLocalState();toast('Local database ready');}catch(e){console.warn('IndexedDB unavailable; using localStorage fallback',e);toast('Local storage mode');}}
     initialiseLocalDatabase();
     let tab='home', moreTab='stock', cat='ALL', ordFilter='ALL', chatCid=null, payMode='Cash', lowOnly=false, tempProdImg='';
-    let lastScan=0, lastRemoteScan=0, lastAcceptedSku='', lastAcceptedAt=0, camMode=null, stream=null, timer=null, remStream=null, remTimer=null;
+    let lastScan=0, lastRemoteScan=0, lastAcceptedSku='', lastAcceptedAt=0, camMode=null, stream=null, timer=null, remStream=null, remTimer=null, tempCartCustomerImg='';
+    let latestSharedOrder=null;
     let lanRole=null, lanPc=null, lanChannel=null, lanScanStream=null, lanScanTimer=null, lanScanStage=''; 
     const lanPeers=new Set();
     const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('sr_scan') : null;
@@ -613,7 +618,9 @@
     function renderCart(){
       const b=biz();
       document.getElementById('cart-list').innerHTML=b.cart.length?b.cart.map(c=>`<div class="flex justify-between items-center bg-[#072619] border border-[#185e43] rounded-xl p-2 text-xs"><div class="flex items-center gap-2 min-w-0">${c.img?`<img src="${c.img}" class="w-9 h-9 rounded-lg object-cover shrink-0">`:''}<div class="truncate"><b>${esc(c.name)}</b><div class="text-[#f4c430]">${fmt(c.price)} x ${c.qty}</div></div></div><div class="flex gap-1 shrink-0"><button onclick="chgQty('${c.id}',-1)" class="btn-dark px-2">-</button><button onclick="chgQty('${c.id}',1)" class="btn-dark px-2">+</button></div></div>`).join(''):'<div class="text-xs text-emerald-300 text-center py-3">Cart empty</div>';
-      document.getElementById('cart-cust').innerHTML='<option value="">Walk-in Customer</option>'+b.customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+      const customerSelect=document.getElementById('cart-cust'), previous=customerSelect.value;
+      customerSelect.innerHTML='<option value="">नयाँ ग्राहक / Walk-in</option>'+b.customers.map(c=>`<option value="${c.id}">${esc(c.name)} · ${esc(c.phone||'')}</option>`).join('');
+      if(previous && b.customers.some(c=>c.id===previous)) customerSelect.value=previous;
       setPay(payMode); calcCart();
     }
     function chgQty(id,d){ const b=biz(), c=b.cart.find(x=>x.id===id); if(!c) return; c.qty+=d; if(c.qty<=0) b.cart=b.cart.filter(x=>x.id!==id); save(); render(); }
@@ -630,13 +637,26 @@
       const box=document.getElementById('esewa-pay-box'), qr=document.getElementById('esewa-pay-qr');
       if(m==='Nepali eSewa QR'){ box.classList.remove('hidden'); const b=biz(); qr.innerHTML=b.esewaQr?`<img src="${b.esewaQr}" class="max-h-36">`:''; if(!b.esewaQr) try{ new QRCode(qr,{text:'esewa:'+(b.esewaId||'9841000000'),width:120,height:120}); }catch(e){} } else box.classList.add('hidden');
     }
+    function loadCartCustomer(id){const c=biz().customers.find(x=>x.id===id);document.getElementById('cart-cust-name').value=c?.name||'';document.getElementById('cart-cust-phone').value=c?.phone||'';document.getElementById('cart-cust-address').value=c?.address||'';tempCartCustomerImg=c?.img||'';document.getElementById('cart-cust-image-status').textContent=c?.img?'Photo saved':'Optional';}
+    document.getElementById('cart-cust-image').addEventListener('change',e=>{const f=e.target.files?.[0];if(!f)return;compressImage(f,320,u=>{tempCartCustomerImg=u;document.getElementById('cart-cust-image-status').textContent='Photo ready';});});
     function checkoutOrder(){
-      const b=biz(); if(!b.cart.length) return toast('Cart empty');
-      const tot=calcCart(), cid=document.getElementById('cart-cust').value, cust=b.customers.find(c=>c.id===cid);
-      const ord={id:'ORD-'+Math.floor(1000+Math.random()*9000),customerId:cust?.id||'',customerName:cust?.name||'Walk-in',items:[...b.cart],total:tot,payment:payMode,status:'NEW',porter:'',time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
-      b.cart.forEach(c=>{ const p=b.products.find(x=>x.id===c.id); if(p){ p.stock=Math.max(0,p.stock-c.qty); p.sold=(p.sold||0)+c.qty; } });
-      if(cust){ cust.orders=(cust.orders||0)+1; cust.spent=(cust.spent||0)+tot; cust.pts=(cust.pts||0)+Math.floor(tot/20); if(payMode==='Udhar') cust.udhar=(cust.udhar||0)+tot; }
-      b.orders.unshift(ord); b.cart=[]; save(); render(); openPrint(buildInvoiceHtml(b,ord));
+      const b=biz();if(!b.cart.length)return toast('Cart empty');
+      const tot=calcCart(),selectedId=document.getElementById('cart-cust').value,name=document.getElementById('cart-cust-name').value.trim(),phone=document.getElementById('cart-cust-phone').value.trim(),address=document.getElementById('cart-cust-address').value.trim();
+      let cust=b.customers.find(c=>c.id===selectedId);
+      if(name){if(!cust&&phone)cust=b.customers.find(c=>(c.phone||'').replace(/\D/g,'')===phone.replace(/\D/g,''));if(!cust){cust={id:'c_'+Date.now(),name,phone,address,img:tempCartCustomerImg||'',pts:0,udhar:0,orders:0,spent:0};b.customers.unshift(cust);b.chats[cust.id]=[];}else{cust.name=name;cust.phone=phone;cust.address=address;if(tempCartCustomerImg)cust.img=tempCartCustomerImg;}}
+      const ord={id:'ORD-'+Math.floor(1000+Math.random()*9000),customerId:cust?.id||'',customerName:cust?.name||'Walk-in',customerPhone:cust?.phone||'',customerAddress:cust?.address||'',items:[...b.cart],total:tot,payment:payMode,status:'NEW',porter:'',time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
+      b.cart.forEach(c=>{const p=b.products.find(x=>x.id===c.id);if(p){p.stock=Math.max(0,p.stock-c.qty);p.sold=(p.sold||0)+c.qty;}});
+      if(cust){cust.orders=(cust.orders||0)+1;cust.spent=(cust.spent||0)+tot;cust.pts=(cust.pts||0)+Math.floor(tot/20);if(payMode==='Udhar')cust.udhar=(cust.udhar||0)+tot;}
+      b.orders.unshift(ord);latestSharedOrder={...ord,shopName:b.name};b.cart=[];save();render();
+      document.getElementById('cart-cust').value='';document.getElementById('cart-cust-name').value='';document.getElementById('cart-cust-phone').value='';document.getElementById('cart-cust-address').value='';document.getElementById('cart-cust-image').value='';tempCartCustomerImg='';
+      openPrint(buildInvoiceHtml(b,ord));
+    }
+    function shareLatestInvoice(){
+      const o=latestSharedOrder;if(!o)return toast('Bill not available');
+      const rows=o.items.map(i=>'• '+i.name+' × '+i.qty+' = '+fmt(i.price*i.qty)).join('\n');
+      const message='🙏 नमस्कार '+(o.customerName||'आदरणीय ग्राहक')+' ज्यू!\n\n'+(o.shopName||'हाम्रो पसल')+' बाट तपाईंको खरिद बिल:\n'+rows+'\n\n💰 जम्मा रकम: '+fmt(o.total)+'\n💳 भुक्तानी: '+o.payment+'\n🧾 बिल नं.: '+o.id+'\n\nहामीलाई विश्वास गर्नुभएकोमा धेरै धन्यवाद। तपाईंको दिन शुभ रहोस्! फेरि भेटौँला। 🌸';
+      if(navigator.share){navigator.share({title:'तपाईंको खरिद बिल',text:message}).catch(e=>{if(e.name!=='AbortError')toast('Share गर्न सकिएन');});return;}
+      const phone=(o.customerPhone||'').replace(/\D/g,'');const url=phone?'https://wa.me/'+phone+'?text='+encodeURIComponent(message):'https://www.facebook.com/messages/';window.open(url,'_blank','noopener');if(!phone)toast('Messenger खोलियो; ग्राहक छान्नुहोस्');
     }
 
     function renderOrders(){
