@@ -1,5 +1,5 @@
 {
-  "id": "./bp2/",
+  "id": "./?app=bp2",
   "name": "Billing-2POS",
   "short_name": "Billing-2POS",
   "description": "Billing-2POS offline billing, stock and order manager",
@@ -11,8 +11,8 @@
   "theme_color": "#061638",
   "icons": [
     {
-      "src": "./icons/app-icon.svg",
-      "sizes": "any",
+      "src": "./icons/bp2-icon-v2.svg",
+      "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
