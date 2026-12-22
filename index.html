@@ -48,6 +48,12 @@
       #print-area { position: fixed; left: 0; top: 0; width: 80mm; background: #fff; color: #000; padding: 8px; }
       .no-print { display: none !important; }
     }
+    body.customer-public > header, body.customer-public > .bottom-nav, body.customer-public > #toast { display:none !important; }
+    body.customer-public > main { padding-top:16px !important; padding-bottom:24px !important; max-width:640px; }
+    body.customer-public > main > .view:not(#view-customer) { display:none !important; }
+    body.customer-public #view-customer { display:block !important; }
+    body.customer-public #portal-customer-select, body.customer-public #portal-customer-photo-file { display:none !important; }
+    body.customer-public #view-customer label:has(#portal-customer-photo-file) { display:none !important; }
   </style>
 </head>
 <body>
@@ -898,7 +904,7 @@
     if('serviceWorker' in navigator && location.protocol!=='file:') window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});await reg.update();}catch(e){console.warn('Offline worker registration failed',e);}});
     const joinRoom = new URLSearchParams(location.search).get('room');
     render();
-    const sharedBill=new URLSearchParams(location.search).get('bill');if(sharedBill){try{const payload=JSON.parse(decodeURIComponent(escape(atob(sharedBill))));if(payload&&payload.invoice&&Array.isArray(payload.items)){const ob={id:payload.invoice,customerName:payload.customer||'Customer',customerPhone:payload.customerPhone||'',customerAddress:payload.customerAddress||'',items:payload.items,total:Number(payload.total||0),payment:payload.payment||'—'};const bb={name:payload.business||'Store',tagline:payload.tagline||'',address:payload.address||'',phone:payload.phone||'',esewaQr:'',esewaId:payload.esewaId||'',esewaMerchant:payload.esewaMerchant||payload.business||'eSewa'};openPrint(buildInvoiceHtml(bb,ob));}}catch(e){toast('Invalid bill link');}}const sharedCustomer=new URLSearchParams(location.search).get('customer');if(sharedCustomer){try{customerPortalShared=JSON.parse(decodeURIComponent(escape(atob(sharedCustomer))));switchTab('customer');}catch(e){toast('Invalid customer link');}}
+    const sharedBill=new URLSearchParams(location.search).get('bill');if(sharedBill){try{const payload=JSON.parse(decodeURIComponent(escape(atob(sharedBill))));if(payload&&payload.invoice&&Array.isArray(payload.items)){const ob={id:payload.invoice,customerName:payload.customer||'Customer',customerPhone:payload.customerPhone||'',customerAddress:payload.customerAddress||'',items:payload.items,total:Number(payload.total||0),payment:payload.payment||'—'};const bb={name:payload.business||'Store',tagline:payload.tagline||'',address:payload.address||'',phone:payload.phone||'',esewaQr:'',esewaId:payload.esewaId||'',esewaMerchant:payload.esewaMerchant||payload.business||'eSewa'};openPrint(buildInvoiceHtml(bb,ob));}}catch(e){toast('Invalid bill link');}}const sharedCustomer=new URLSearchParams(location.search).get('customer');if(sharedCustomer){try{customerPortalShared=JSON.parse(decodeURIComponent(escape(atob(sharedCustomer))));document.body.classList.add('customer-public');customerPortalCid='';switchTab('customer');renderCustomerPortal();}catch(e){document.body.classList.add('customer-public');const v=document.getElementById('view-customer');if(v)v.innerHTML='<div class="card-3d p-5 text-center"><h2 class="text-lg font-black text-[#f4c430]">Customer link invalid</h2><p class="text-sm mt-2">Please ask the shop for a new customer link.</p></div>';}}
     if (joinRoom) openRemoteScannerModal(joinRoom);
   </script>
 </body>
