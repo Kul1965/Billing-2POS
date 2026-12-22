@@ -370,7 +370,14 @@
 
       <div id="m-settings" class="m-panel hidden card-3d p-3.5 space-y-3"><h3 class="text-sm font-black text-[#f4c430]">Shop &amp; App Settings</h3>
 <label class="block text-xs">App name (header &amp; browser tab)<input id="set-app-name" class="inp mt-1" maxlength="40" placeholder="My POS App"></label><label class="block text-xs">Admin name<input id="set-admin-name" class="inp mt-1" maxlength="60" placeholder="Enter admin name"></label><label class="block text-xs">Shop name<input id="set-shop-name" class="inp mt-1"></label><label class="block text-xs">Tagline<input id="set-shop-tag" class="inp mt-1"></label><label class="block text-xs">Phone<input id="set-shop-phone" class="inp mt-1"></label><label class="block text-xs">Address<input id="set-shop-address" class="inp mt-1"></label>
-<button onclick="saveShopSettings()" class="btn-gold w-full py-2 text-xs">Save Shop &amp; Bill Details</button><div class="border-t border-[#185e43] pt-3 space-y-1.5"><h4 class="text-xs font-black text-[#f4c430]">Where is my data saved?</h4><div class="text-xs">Storage: <b id="storage-engine" class="text-[#34d399]">Checking…</b></div><div class="text-xs">Database: <b>smartretail_local_db</b></div><div class="text-xs">Store: <b>app_state / main</b></div><p class="text-[10px] text-emerald-200">Data isi mobile/browser ke private storage mein rehta hai. Bills GitHub par upload nahi hote. App uninstall ya browser data clear karne par data mit sakta hai. Safe copy ke liye Export Backup karein.</p><div class="grid grid-cols-2 gap-2"><button onclick="exportBackup()" class="btn-mint py-2 text-xs">Export Backup</button><label class="btn-dark py-2 text-xs text-center cursor-pointer">Import Backup<input type="file" accept="application/json" onchange="importBackup(event)" class="hidden"></label></div></div></div>
+<button onclick="saveShopSettings()" class="btn-gold w-full py-2 text-xs">Save Shop &amp; Bill Details</button><div class="border-t border-rose-900/60 pt-3 space-y-2.5">
+  <div class="flex items-center justify-between"><h4 class="text-sm font-black text-rose-300">🗑️ Manual Data Delete</h4><span class="text-[10px] text-emerald-300">Admin only</span></div>
+  <p class="text-[11px] text-emerald-200">तल छानेका business records मात्र हट्छन्। App pages, settings, products र current stock सुरक्षित रहन्छन्। Automatic deletion हुँदैन।</p>
+  <div class="grid grid-cols-2 gap-2"><button onclick="selectAllDeleteData(true)" class="btn-mint py-2 text-xs">Select All</button><button onclick="selectAllDeleteData(false)" class="btn-dark py-2 text-xs">Clear Selection</button></div>
+  <div id="delete-data-options" class="space-y-1.5"></div>
+  <p class="text-[10px] text-amber-200">Delete गर्नु अघि JSON backup आफैँ डाउनलोड हुन्छ। Products, stock, staff, login र shop settings delete हुँदैनन्।</p>
+  <button onclick="deleteSelectedBusinessData()" class="btn-danger w-full py-2.5 text-xs">🗑️ Delete Selected Records</button>
+</div><div class="border-t border-[#185e43] pt-3 space-y-1.5"><h4 class="text-xs font-black text-[#f4c430]">Where is my data saved?</h4><div class="text-xs">Storage: <b id="storage-engine" class="text-[#34d399]">Checking…</b></div><div class="text-xs">Database: <b>smartretail_local_db</b></div><div class="text-xs">Store: <b>app_state / main</b></div><p class="text-[10px] text-emerald-200">Data isi mobile/browser ke private storage mein rehta hai. Bills GitHub par upload nahi hote. App uninstall ya browser data clear karne par data mit sakta hai. Safe copy ke liye Export Backup karein.</p><div class="grid grid-cols-2 gap-2"><button onclick="exportBackup()" class="btn-mint py-2 text-xs">Export Backup</button><label class="btn-dark py-2 text-xs text-center cursor-pointer">Import Backup<input type="file" accept="application/json" onchange="importBackup(event)" class="hidden"></label></div></div></div>
       <div id="m-esewa" class="m-panel hidden card-3d p-3.5 space-y-2">
         <h3 class="text-sm font-black text-[#f4c430]">Nepali eSewa QR Settings</h3>
         <input id="es-merch" placeholder="Merchant Name" class="inp">
@@ -980,7 +987,37 @@
       const b=biz(), rev=b.orders.reduce((s,o)=>s+o.total,0), cogs=b.orders.reduce((s,o)=>s+o.items.reduce((a,i)=>a+(i.buy||0)*i.qty,0),0);
       document.getElementById('rep-rev').textContent=fmt(rev); document.getElementById('rep-cogs').textContent=fmt(cogs); document.getElementById('rep-profit').textContent=fmt(rev-cogs); document.getElementById('rep-udhar').textContent=fmt(b.customers.reduce((s,c)=>s+(c.udhar||0),0));
     }
-    function renderShopSettings(){const b=biz();document.getElementById('set-admin-name').value=state.adminName||'Kul Prasad Acharya';document.getElementById('set-app-name').value=state.appName||'SmartRetail POS';document.getElementById('set-shop-name').value=b.name||'';document.getElementById('set-shop-tag').value=b.tagline||'';document.getElementById('set-shop-phone').value=b.phone||'';document.getElementById('set-shop-address').value=b.address||'';document.getElementById('storage-engine').textContent=localDb?'IndexedDB + localStorage backup':'localStorage fallback';}
+    const DELETE_DATA_TYPES=['sales','online','purchases','customers','messages','reviews','offers'];
+    function isOnlineOrder(o){return !!(o&&(o.source==='online'||o.channel==='online'||o.orderType==='online'||o.isOnline===true));}
+    function deleteDataCounts(){
+      const b=biz(),orders=b.orders||[],purchase=b.purchases||b.purchaseRegister||b.stockPurchases||[],offers=b.offers||b.promotions||[];
+      let reviews=orders.filter(o=>Number(o.rating)>0||String(o.review||'').trim()).length;
+      try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('smartpos_customer_ratings_')){const x=JSON.parse(localStorage.getItem(k)||'{}');reviews+=Object.keys(x).length;}}}catch(e){}
+      return {sales:orders.filter(o=>!isOnlineOrder(o)).length,online:orders.filter(isOnlineOrder).length,purchases:purchase.length,customers:(b.customers||[]).length,messages:Object.values(b.chats||{}).reduce((n,a)=>n+(Array.isArray(a)?a.length:0),0),reviews,offers:offers.length};
+    }
+    function renderDeleteDataOptions(){
+      const counts=deleteDataCounts(),labels={sales:'Sales / Counter Bills',online:'Online Orders',purchases:'Purchase Register',customers:'Customer Directory',messages:'Customer / Admin Messages',reviews:'Customer Reviews',offers:'Offers / Promotions'};
+      const host=document.getElementById('delete-data-options');if(!host)return;
+      host.innerHTML=DELETE_DATA_TYPES.map(k=>'<label class="flex items-center justify-between gap-3 rounded-xl bg-[#04160f] border border-[#123d2c] p-3 text-xs"><span class="flex items-center gap-2"><input type="checkbox" class="delete-data-check accent-emerald-400 w-4 h-4" value="'+k+'"><span>'+labels[k]+'</span></span><b>'+counts[k]+'</b></label>').join('');
+    }
+    function selectAllDeleteData(on){document.querySelectorAll('.delete-data-check').forEach(x=>x.checked=!!on);}
+    function deleteSelectedBusinessData(){
+      const selected=[...document.querySelectorAll('.delete-data-check:checked')].map(x=>x.value);
+      if(!selected.length)return toast('पहिले delete गर्न records छान्नुहोस्');
+      const names={sales:'Sales / Counter Bills',online:'Online Orders',purchases:'Purchase Register',customers:'Customer Directory',messages:'Customer / Admin Messages',reviews:'Customer Reviews',offers:'Offers / Promotions'};
+      if(!confirm('Selected records delete गर्ने?\n\n'+selected.map(k=>names[k]).join('\n')+'\n\nपहिले JSON backup download हुनेछ। यो काम undo गर्न मिल्दैन।'))return;
+      try{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='smartpos-before-delete-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);}catch(e){return toast('Backup बन्न सकेन; delete रोकियो');}
+      const b=biz();if(!Array.isArray(b.orders))b.orders=[];
+      if(selected.includes('sales'))b.orders=b.orders.filter(isOnlineOrder);
+      if(selected.includes('online'))b.orders=b.orders.filter(o=>!isOnlineOrder(o));
+      if(selected.includes('purchases')){b.purchases=[];b.purchaseRegister=[];b.stockPurchases=[];}
+      if(selected.includes('customers'))b.customers=[];
+      if(selected.includes('messages'))b.chats={};
+      if(selected.includes('reviews')){b.orders.forEach(o=>{delete o.rating;delete o.review;});try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('smartpos_customer_ratings_'))localStorage.removeItem(k);}}catch(e){}}
+      if(selected.includes('offers')){b.offers=[];b.promotions=[];}
+      save();render();renderDeleteDataOptions();toast('Selected records deleted; backup downloaded');
+    }
+    function renderShopSettings(){renderDeleteDataOptions();const b=biz();document.getElementById('set-admin-name').value=state.adminName||'Kul Prasad Acharya';document.getElementById('set-app-name').value=state.appName||'SmartRetail POS';document.getElementById('set-shop-name').value=b.name||'';document.getElementById('set-shop-tag').value=b.tagline||'';document.getElementById('set-shop-phone').value=b.phone||'';document.getElementById('set-shop-address').value=b.address||'';document.getElementById('storage-engine').textContent=localDb?'IndexedDB + localStorage backup':'localStorage fallback';}
     function saveShopSettings(){const b=biz();state.adminName=document.getElementById('set-admin-name').value.trim()||'Admin';state.appName=document.getElementById('set-app-name').value.trim()||'Smart POS';document.title=state.appName;b.name=document.getElementById('set-shop-name').value.trim()||b.name;b.tagline=document.getElementById('set-shop-tag').value.trim();b.phone=document.getElementById('set-shop-phone').value.trim();b.address=document.getElementById('set-shop-address').value.trim();save();render();renderShopSettings();toast('Shop and bill details saved');}
     function renderEsewa(){ const b=biz(); document.getElementById('es-merch').value=b.esewaMerchant||''; document.getElementById('es-id').value=b.esewaId||''; if(b.esewaQr){ const i=document.getElementById('es-img'); i.src=b.esewaQr; i.classList.remove('hidden'); } }
     function saveEsewa(){ const b=biz(); b.esewaMerchant=document.getElementById('es-merch').value; b.esewaId=document.getElementById('es-id').value; save(); toast('Saved'); }
