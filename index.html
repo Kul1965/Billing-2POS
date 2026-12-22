@@ -767,7 +767,7 @@
         <div class="card-3d p-2.5 space-y-2">
           <div class="flex justify-between items-start gap-2">
             <div class="min-w-0">
-              <b class="text-xs truncate block">${esc(c.name)}</b>
+              <div class="flex items-center gap-2">${c.img?`<img src="${c.img}" alt="Customer" class="w-9 h-9 rounded-full object-cover border border-[#185e43] shrink-0">`:`<div class="w-9 h-9 rounded-full bg-[#08291c] border border-[#185e43] flex items-center justify-center shrink-0">👤</div>`}<b class="text-xs truncate block">${esc(c.name)}</b></div>
               <div class="text-[10.5px] text-[#34d399] truncate">${esc(c.phone)} | Udhar: <b class="text-amber-300">${fmt(c.udhar)}</b></div>
               ${c.address?`<a href="https://maps.google.com/?q=${encodeURIComponent(c.address)}" target="_blank" class="text-[10px] text-[#2dd4bf] underline">Maps</a>`:''}
             </div>
