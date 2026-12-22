@@ -458,7 +458,7 @@
     async function initialiseLocalDatabase(){try{localDb=await openLocalDb();const stored=await readLocalState(localDb);if(stored&&Array.isArray(stored.businesses)){state=stored;try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}render();}else writeLocalState();toast('Local database ready');}catch(e){console.warn('IndexedDB unavailable; using localStorage fallback',e);toast('Local storage mode');}}
     initialiseLocalDatabase();
     let tab='home', moreTab='stock', cat='ALL', ordFilter='ALL', chatCid=null, payMode='Cash', lowOnly=false, tempProdImg='';
-    let lastScan=0, lastRemoteScan=0, camMode=null, stream=null, timer=null, remStream=null, remTimer=null;
+    let lastScan=0, lastRemoteScan=0, lastAcceptedSku='', lastAcceptedAt=0, camMode=null, stream=null, timer=null, remStream=null, remTimer=null;
     let lanRole=null, lanPc=null, lanChannel=null, lanScanStream=null, lanScanTimer=null, lanScanStage=''; 
     const lanPeers=new Set();
     const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('sr_scan') : null;
@@ -532,7 +532,7 @@
 
     async function startCam(mode){
       if(stream && camMode===mode) return stopCam();
-      stopCam(); camMode=mode;
+      stopCam(); unlockLanAudio(); camMode=mode;
       const wrap=document.getElementById('cam-wrap-'+mode), vid=document.getElementById('cam-video-'+mode);
       wrap.classList.remove('hidden');
       try{
@@ -546,18 +546,21 @@
     }
     function stopCam(){ clearInterval(timer); if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } ['bill','stock'].forEach(m=>document.getElementById('cam-wrap-'+m)?.classList.add('hidden')); camMode=null; }
     function handleScan(code, bypass){
-      const now=Date.now(); if(!bypass && now-lastScan<2000) return; lastScan=now;
-      const clean=String(code||'').trim();
+      const clean=String(code||'').trim(); if(!clean) return false;
+      const now=Date.now(); if(clean===lastAcceptedSku && now-lastAcceptedAt<2200) return false;
+      if(!bypass && now-lastScan<650) return false;
+      lastAcceptedSku=clean; lastAcceptedAt=now; lastScan=now; unlockLanAudio(); playScanBeep();
       if(camMode==='stock'){
         document.getElementById('mp-sku').value=clean;
         stopCam();
         const existing=biz().products.find(x=>x.sku.toLowerCase()===clean.toLowerCase());
         if(existing){ openProdModal(existing.id, false); toast('Existing SKU: '+existing.name); }
         else toast('New SKU scanned: '+clean);
-        return;
+        return true;
       }
       const p=biz().products.find(x=>x.sku.toLowerCase()===clean.toLowerCase());
       if(p){ addCart(p.id); toast('Scanned: '+p.name); } else toast('SKU not found: '+clean);
+      return true;
     }
     function simScan(){ const ps=biz().products; if(ps.length) handleScan(ps[Math.floor(Math.random()*ps.length)].sku, true); }
 
@@ -583,9 +586,11 @@
     function closeRemoteScannerModal(){ stopRemoteCamera(); closeModal('modal-remote-scan'); }
     function sendRemoteScan(){ const i=document.getElementById('rem-sku-inp'); if(!i.value.trim()) return; pushRemoteSku(i.value.trim()); i.value=''; }
     async function pushRemoteSku(sku){
-       const now=Date.now(); if(now-lastRemoteScan<2000) return; lastRemoteScan=now;
-       if(bc) bc.postMessage({sku, room:state.room});
-       handleScan(sku, true);
+       const clean=String(sku||'').trim(); if(!clean) return;
+       const now=Date.now(); if(clean===lastRemoteSku && now-lastRemoteScan<2200) return;
+       if(!handleScan(clean, true)) return;
+       lastRemoteSku=clean; lastRemoteScan=now;
+       if(bc) bc.postMessage({sku:clean, room:state.room});
      }
 
      function renderBilling(){
@@ -768,7 +773,7 @@
     function updateLanPeerStatus(){const n=lanPeers.size;const el=document.getElementById('lan-peer-status');if(el)el.textContent=n? n+' mobile scanner connection(s) ready':'No mobile scanners connected';}
     function waitIce(pc){return new Promise(resolve=>{if(pc.iceGatheringState==='complete')return resolve();const done=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',done);resolve();}};pc.addEventListener('icegatheringstatechange',done);setTimeout(resolve,12000);});}
     function showLanQr(value){const q=document.getElementById('lan-qr');q.innerHTML='';document.getElementById('lan-signal').value=value;try{new QRCode(q,{text:value,width:220,height:220});}catch(e){document.getElementById('lan-status').textContent='QR unavailable; use pairing text.';}}
-     function attachLanChannel(ch){lanChannel=ch;ch.onopen=()=>{lanPeers.add(ch);document.getElementById('lan-status').textContent='Connected · camera scanner ready';updateLanPeerStatus();if(lanRole==='scanner')startLanProductScan();};ch.onclose=()=>{lanPeers.delete(ch);updateLanPeerStatus();};ch.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.sku){playScanBeep();handleScan(d.sku,true);document.getElementById('lan-status').textContent='Item sent to POS · '+d.sku;}}catch(err){}};}
+     function attachLanChannel(ch){lanChannel=ch;ch.onopen=()=>{lanPeers.add(ch);document.getElementById('lan-status').textContent='Connected · camera scanner ready';updateLanPeerStatus();if(lanRole==='scanner')startLanProductScan();};ch.onclose=()=>{lanPeers.delete(ch);updateLanPeerStatus();};ch.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.sku){const accepted=handleScan(d.sku,true);document.getElementById('lan-status').textContent=(accepted?'Item sent to POS · ':'Duplicate ignored · ')+d.sku;}}catch(err){}};}
      function openLanPair(role){unlockLanAudio();lanRole=role;lanPc=null;lanChannel=null;document.getElementById('lan-qr').innerHTML='';document.getElementById('lan-signal').value='';document.getElementById('lan-video').classList.add('hidden');document.getElementById('lan-title').textContent=role==='host'?'Main POS · Add Scanner':'Connect Another Mobile';document.getElementById('lan-help').textContent=role==='host'?'First-time connection: scan the OFFER QR shown on the scanner mobile.':'First-time connection needs one QR exchange. After connection, this phone camera opens automatically for product barcodes.';document.getElementById('lan-status').textContent='Same Wi-Fi / hotspot required · secure direct connection';document.getElementById('lan-primary').textContent=role==='host'?'Scan Scanner QR':'Create Pair QR';openModal('modal-lan-pair');if(role==='scanner')createLanOffer();}
     async function createLanOffer(){try{lanPc=new RTCPeerConnection({iceServers:[]});const ch=lanPc.createDataChannel('pos-scan');attachLanChannel(ch);const offer=await lanPc.createOffer();await lanPc.setLocalDescription(offer);await waitIce(lanPc);showLanQr(JSON.stringify(lanPc.localDescription));document.getElementById('lan-status').textContent='Offer ready · show this QR to Main POS';}catch(e){document.getElementById('lan-status').textContent='Could not create offer: '+e.message;}}
     async function acceptLanOffer(raw){try{const offer=JSON.parse(raw);if(!offer?.type||!offer?.sdp)throw Error('Invalid offer QR');if(lanPc)lanPc.close();lanPc=new RTCPeerConnection({iceServers:[]});lanPc.ondatachannel=e=>attachLanChannel(e.channel);await lanPc.setRemoteDescription(offer);const answer=await lanPc.createAnswer();await lanPc.setLocalDescription(answer);await waitIce(lanPc);showLanQr(JSON.stringify(lanPc.localDescription));document.getElementById('lan-status').textContent='Answer ready · show this QR to scanner phone';}catch(e){document.getElementById('lan-status').textContent='Offer failed: '+e.message;}}
@@ -776,7 +781,7 @@
     async function lanScanCode(){if(!('BarcodeDetector' in window)){document.getElementById('lan-status').textContent='QR camera scan unsupported; paste pairing text into the box.';return;}try{stopLanScanCamera();const v=document.getElementById('lan-video');v.classList.remove('hidden');lanScanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=lanScanStream;await v.play();const det=new BarcodeDetector({formats:['qr_code']});lanScanStage=lanRole==='host'?'offer':'answer';lanScanTimer=setInterval(async()=>{try{const found=await det.detect(v);if(found[0]?.rawValue){stopLanScanCamera();if(lanScanStage==='offer')await acceptLanOffer(found[0].rawValue);else await acceptLanAnswer(found[0].rawValue);}}catch(e){}},400);document.getElementById('lan-status').textContent='Point camera at the other phone’s pairing QR.';}catch(e){document.getElementById('lan-status').textContent='Camera unavailable: '+e.message;}}
     function lanPrimaryAction(){const raw=document.getElementById('lan-signal').value.trim();if(lanRole==='host'){if(raw)acceptLanOffer(raw);else lanScanCode();}else{if(raw)acceptLanAnswer(raw);else createLanOffer();}}
     function stopLanScanCamera(){clearInterval(lanScanTimer);if(lanScanStream){lanScanStream.getTracks().forEach(t=>t.stop());lanScanStream=null;}const v=document.getElementById('lan-video');if(v){v.pause();v.srcObject=null;v.classList.add('hidden');}}
-     function startLanProductScan(){stopLanScanCamera();if(!lanChannel||lanChannel.readyState!=='open')return;try{lanScanStream=null;navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(async st=>{lanScanStream=st;const v=document.getElementById('lan-video');v.classList.remove('hidden');v.srcObject=st;await v.play();document.getElementById('lan-status').textContent='Camera ready · point at a product barcode';if(!('BarcodeDetector' in window)){document.getElementById('lan-status').textContent='Camera opened · barcode scanning unsupported in this browser';return;}const det=new BarcodeDetector({formats:['code_128','ean_13','ean_8','upc_a','upc_e']});lanScanTimer=setInterval(async()=>{try{const found=await det.detect(v);const sku=found[0]?.rawValue?.trim();const now=Date.now();if(sku&&lanChannel?.readyState==='open'&&(sku!==lanLastSku||now-lanLastSkuAt>1600)){lanLastSku=sku;lanLastSkuAt=now;lanChannel.send(JSON.stringify({sku}));playScanBeep();document.getElementById('lan-status').textContent='Scanned · '+sku+' · sent to POS';}}catch(e){}},350);}).catch(e=>document.getElementById('lan-status').textContent='Camera permission needed · '+e.message);}catch(e){}}
+     function startLanProductScan(){stopLanScanCamera();if(!lanChannel||lanChannel.readyState!=='open')return;try{lanScanStream=null;navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(async st=>{lanScanStream=st;const v=document.getElementById('lan-video');v.classList.remove('hidden');v.srcObject=st;await v.play();document.getElementById('lan-status').textContent='Camera ready · point at a product barcode';if(!('BarcodeDetector' in window)){document.getElementById('lan-status').textContent='Camera opened · barcode scanning unsupported in this browser';return;}const det=new BarcodeDetector({formats:['code_128','ean_13','ean_8','upc_a','upc_e']});lanScanTimer=setInterval(async()=>{try{const found=await det.detect(v);const sku=found[0]?.rawValue?.trim();const now=Date.now();if(sku&&lanChannel?.readyState==='open'&&(sku!==lanLastSku||now-lanLastSkuAt>2200)){lanLastSku=sku;lanLastSkuAt=now;lanChannel.send(JSON.stringify({sku}));playScanBeep();document.getElementById('lan-status').textContent='Scanned · '+sku+' · sent to POS';}}catch(e){}},350);}).catch(e=>document.getElementById('lan-status').textContent='Camera permission needed · '+e.message);}catch(e){}}
     function closeLanPair(){closeModal('modal-lan-pair');}
     function sendLanSku(){const sku=document.getElementById('lan-signal').value.trim();if(!sku)return;if(lanChannel?.readyState==='open')lanChannel.send(JSON.stringify({sku}));else document.getElementById('lan-status').textContent='Scanner is not connected yet.';}
     function renderWireless(){
