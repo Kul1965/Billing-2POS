@@ -1,4 +1,4 @@
-const CACHE_NAME='smart-pos-v30';
+const CACHE_NAME='smart-pos-v31';
 const CORE=['./','./index.html','./manifest.json','./icons/app-icon.svg','./qrcode.min.js'];
 const CDN=[
  'https://cdn.tailwindcss.com',
