@@ -422,7 +422,7 @@
   <div id="modal-print" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
     <div class="card-3d w-full max-w-xs p-3 space-y-2.5">
       <div id="print-area" class="bg-white text-slate-900 rounded-xl p-3 text-xs font-mono"></div>
-      <div class="grid grid-cols-2 gap-2 no-print"><button onclick="window.print()" class="btn-gold py-2 text-xs">Print Bill</button><button onclick="shareLatestInvoice()" class="btn-mint py-2 text-xs">ग्राहकलाई मेसेज पठाउनुहोस्</button></div><button onclick="closeModal('modal-print')" class="btn-dark w-full py-2 text-xs no-print">Close</button>
+      <div class="grid grid-cols-2 gap-2 no-print"><button onclick="window.print()" class="btn-gold py-2 text-xs">Print Bill</button><button onclick="sendLatestInvoiceToChat()" class="btn-mint py-2 text-xs">यही Messenger मा बिल पठाउनुहोस्</button></div><button onclick="closeModal('modal-print')" class="btn-dark w-full py-2 text-xs no-print">Close</button>
     </div>
   </div>
 
@@ -651,12 +651,15 @@
       document.getElementById('cart-cust').value='';document.getElementById('cart-cust-name').value='';document.getElementById('cart-cust-phone').value='';document.getElementById('cart-cust-address').value='';document.getElementById('cart-cust-image').value='';tempCartCustomerImg='';
       openPrint(buildInvoiceHtml(b,ord));
     }
-    function shareLatestInvoice(){
-      const o=latestSharedOrder;if(!o)return toast('Bill not available');
-      const rows=o.items.map(i=>'• '+i.name+' × '+i.qty+' = '+fmt(i.price*i.qty)).join('\n');
-      const message='🙏 नमस्कार '+(o.customerName||'आदरणीय ग्राहक')+' ज्यू!\n\n'+(o.shopName||'हाम्रो पसल')+' बाट तपाईंको खरिद बिल:\n'+rows+'\n\n💰 जम्मा रकम: '+fmt(o.total)+'\n💳 भुक्तानी: '+o.payment+'\n🧾 बिल नं.: '+o.id+'\n\nहामीलाई विश्वास गर्नुभएकोमा धेरै धन्यवाद। तपाईंको दिन शुभ रहोस्! फेरि भेटौँला। 🌸';
-      if(navigator.share){navigator.share({title:'तपाईंको खरिद बिल',text:message}).catch(e=>{if(e.name!=='AbortError')toast('Share गर्न सकिएन');});return;}
-      const phone=(o.customerPhone||'').replace(/\D/g,'');const url=phone?'https://wa.me/'+phone+'?text='+encodeURIComponent(message):'https://www.facebook.com/messages/';window.open(url,'_blank','noopener');if(!phone)toast('Messenger खोलियो; ग्राहक छान्नुहोस्');
+    function sendLatestInvoiceToChat(){
+      const o=latestSharedOrder;if(!o)return toast('बिल भेटिएन');
+      if(!o.customerId)return toast('पहिले बिलमा ग्राहक छान्नुहोस्');
+      const b=biz(),cust=b.customers.find(x=>x.id===o.customerId);if(!cust)return toast('ग्राहक भेटिएन');
+      const rows=o.items.map(i=>'• '+i.name+' × '+i.qty+' = '+fmt(i.price*i.qty)).join('\\n');
+      const message='🙏 नमस्कार '+(o.customerName||'आदरणीय ग्राहक')+' ज्यू!\\n\\n'+(o.shopName||'हाम्रो पसल')+' बाट तपाईंको खरिद बिल:\\n'+rows+'\\n\\n💰 जम्मा रकम: '+fmt(o.total)+'\\n💳 भुक्तानी: '+o.payment+'\\n🧾 बिल नं.: '+o.id+'\\n\\nहामीलाई विश्वास गर्नुभएकोमा धेरै धन्यवाद। फेरि भेटौँला! 🌸';
+      b.chats[cust.id]=b.chats[cust.id]||[];
+      b.chats[cust.id].push({from:'admin',text:message,invoice:{id:o.id,items:o.items.map(i=>({name:i.name,qty:i.qty,price:i.price})),total:o.total,payment:o.payment,esewaQr:b.esewaQr||'',esewaMerchant:b.esewaMerchant||b.name,esewaId:b.esewaId||''},time:Date.now()});
+      chatCid=cust.id;save();closeModal('modal-print');switchTab('chat');toast('बिल यही Messenger मा पठाइयो');
     }
 
     function renderOrders(){
@@ -686,7 +689,7 @@
       const cur=b.customers.find(c=>c.id===chatCid);
       document.getElementById('chat-name').textContent=cur?cur.name:'No Customer';
       const msgs=cur?(b.chats[cur.id]||[]):[];
-      document.getElementById('chat-box').innerHTML=msgs.map(m=>`<div class="flex ${m.from==='admin'?'justify-end':'justify-start'}"><div class="px-3 py-1.5 rounded-2xl text-xs ${m.from==='admin'?'bg-[#f4c430] text-[#062217] font-bold':'bg-[#0d3e2b] border border-[#185e43]'}">${esc(m.text)}</div></div>`).join('');
+      document.getElementById('chat-box').innerHTML=msgs.map(m=>`<div class="flex ${m.from==='admin'?'justify-end':'justify-start'}"><div class="max-w-[92%] px-3 py-2 rounded-2xl text-xs ${m.from==='admin'?'bg-[#f4c430] text-[#062217] font-bold':'bg-[#0d3e2b] border border-[#185e43]'}"><div class="whitespace-pre-wrap">${esc(m.text||'')}</div>${m.invoice?`<div class="mt-2 rounded-xl bg-white text-slate-900 p-2.5 space-y-1.5"><div class="font-black text-center text-emerald-800">🧾 ${esc(m.invoice.id)}</div><div class="text-[11px]">${m.invoice.items.map(i=>`<div class="flex justify-between gap-2"><span>${esc(i.name)} × ${i.qty}</span><b>${fmt(i.qty*i.price)}</b></div>`).join('')}</div><div class="border-t pt-1 font-black flex justify-between"><span>जम्मा रकम</span><span>${fmt(m.invoice.total)}</span></div><div class="text-[10px]">भुक्तानी: ${esc(m.invoice.payment)}</div>${m.invoice.esewaQr?`<div class="border-t pt-2 text-center"><b class="text-emerald-700">eSewa QR बाट भुक्तानी</b><img src="${m.invoice.esewaQr}" alt="eSewa QR" class="w-32 h-32 object-contain mx-auto mt-1"><div class="text-[10px]">${esc(m.invoice.esewaMerchant||'eSewa')}</div>${m.invoice.esewaId?`<div class="text-[10px]">eSewa ID: ${esc(m.invoice.esewaId)}</div>`:''}</div>`:''}</div>`:''}</div></div>`).join('');
     }
     function sendChat(){ const b=biz(), i=document.getElementById('chat-inp'), t=i.value.trim(); if(!t||!chatCid) return; (b.chats[chatCid]=b.chats[chatCid]||[]).push({from:'admin',text:t}); i.value=''; save(); renderChat(); }
     function clearChat(){ if(chatCid){ biz().chats[chatCid]=[]; save(); renderChat(); } }
