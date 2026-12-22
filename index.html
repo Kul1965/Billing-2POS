@@ -334,10 +334,10 @@
   </main>
 
   <nav class="bottom-nav no-print">
-    <div class="max-w-4xl mx-auto grid grid-cols-8 gap-0.5 px-1 py-1.5 text-[10px] font-bold text-center">
-      <button onclick="switchTab('home')" data-nav="home" class="nav-item active py-1.5 rounded-xl" data-i="navHome">Home</button>
-      <button onclick="switchTab('billing')" data-nav="billing" class="nav-item py-1.5 rounded-xl" data-i="navBilling">Billing</button>
-      <button onclick="switchTab('cart')" data-nav="cart" class="nav-item relative py-1.5 rounded-xl"><span id="cart-badge" class="px-1 rounded-full bg-[#f4c430] text-[#062217] text-[9px] font-black mr-0.5">0</span><span data-i="navCart">Cart</span></button>
+    <div class="max-w-4xl mx-auto flex items-stretch gap-1 px-2 py-1.5 text-[10px] font-bold text-center overflow-x-auto whitespace-nowrap" style="scrollbar-width:none;-webkit-overflow-scrolling:touch">
+      <button onclick="switchTab('home')" data-nav="home" class="nav-item active flex-none min-w-[54px] px-2 py-2 rounded-xl" data-i="navHome">Home</button>
+      <button onclick="switchTab('billing')" data-nav="billing" class="nav-item flex-none min-w-[58px] px-2 py-2 rounded-xl" data-i="navBilling">Billing</button>
+      <button onclick="switchTab('cart')" data-nav="cart" class="nav-item relative flex-none min-w-[54px] px-2 py-2 rounded-xl"><span id="cart-badge" class="px-1 rounded-full bg-[#f4c430] text-[#062217] text-[9px] font-black mr-0.5">0</span><span data-i="navCart">Cart</span></button>
       <button onclick="switchTab('orders')" data-nav="orders" class="nav-item py-1.5 rounded-xl" data-i="navOrders">Orders</button>
       <button onclick="switchTab('chat')" data-nav="chat" class="nav-item py-1.5 rounded-xl" data-i="navChat">Chat</button>
       <button onclick="switchTab('customers')" data-nav="customers" class="nav-item py-1.5 rounded-xl">👥 Customers</button>
@@ -509,7 +509,7 @@
       document.querySelectorAll('[data-i]').forEach(e=>{ const k=e.getAttribute('data-i'); if(d[k]) e.textContent=d[k]; });
       ['en','hi','ne'].forEach(l=>{ const b=document.getElementById('lang-'+l); b.className = l===state.lang ? 'px-2 py-1 rounded-lg bg-[#f4c430] text-[#062217]' : 'px-2 py-1 rounded-lg text-emerald-200'; });
     }
-    function switchTab(t){ tab=t; document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden')); document.getElementById('view-'+t).classList.remove('hidden'); document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.nav===t)); if(t!=='billing') stopCam(); render(); }
+    function switchTab(t){ tab=t; document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden')); const target=document.getElementById('view-'+t);if(!target)return;target.classList.remove('hidden');document.querySelectorAll('.nav-item').forEach(n=>{const active=n.dataset.nav===t;n.classList.toggle('active',active);if(active&&n.scrollIntoView)n.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});});if(t!=='billing')stopCam();render(); }
     function goMore(m){ switchTab('more'); switchMore(m); }
     function switchMore(m){
       moreTab=m; document.querySelectorAll('.m-panel').forEach(p=>p.classList.add('hidden')); document.getElementById('m-'+m).classList.remove('hidden');
