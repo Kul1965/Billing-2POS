@@ -1,5 +1,5 @@
-const CACHE_NAME='smart-pos-v16';
-const CORE=['./','./index.html','./manifest.json','./icons/app-icon.svg'];
+const CACHE_NAME='smart-pos-v17';
+const CORE=['./','./index.html','./manifest.json','./icons/app-icon.svg','./qrcode.min.js'];
 const CDN=[
  'https://cdn.tailwindcss.com',
  'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
