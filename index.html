@@ -280,6 +280,7 @@
         <button onclick="switchMore('members')" data-m="members" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Members</button>
         <button onclick="switchMore('porters')" data-m="porters" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Porters</button>
         <button onclick="switchMore('reports')" data-m="reports" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Profit/Loss</button>
+        <button onclick="switchMore('accounts')" data-m="accounts" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Accounts</button>
         <button onclick="switchMore('esewa')" data-m="esewa" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">eSewa QR</button>
         <button onclick="switchMore('settings')" data-m="settings" class="m-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap">Settings &amp; Data</button>
       </div>
@@ -352,6 +353,19 @@
         <div class="flex justify-between"><span>Cost (COGS)</span><b id="rep-cogs">Rs 0</b></div>
         <div class="flex justify-between"><span>Net Profit</span><b id="rep-profit" class="text-[#34d399]">Rs 0</b></div>
         <div class="flex justify-between"><span>Udhar Pending</span><b id="rep-udhar" class="text-amber-300">Rs 0</b></div>
+      </div>
+
+      <div id="m-accounts" class="m-panel hidden space-y-2.5">
+        <div class="card-3d p-3 space-y-2"><h3 class="text-sm font-black text-[#f4c430]">💼 Accounts &amp; Hisab-Kitab</h3><p class="text-[10px] text-emerald-200">Income and expenses are saved on this device.</p>
+          <div class="grid grid-cols-2 gap-2"><label class="text-[11px]">Type<select id="acc-type" class="inp mt-1"><option value="expense">Expense / खर्च</option><option value="income">Other income / आम्दानी</option></select></label><label class="text-[11px]">Amount (Rs)<input id="acc-amount" type="number" min="0.01" step="0.01" class="inp mt-1" placeholder="0.00"></label></div>
+          <div class="grid grid-cols-2 gap-2"><label class="text-[11px]">Category<select id="acc-category" class="inp mt-1"><option>Stock Purchase</option><option>Rent</option><option>Salary</option><option>Electricity</option><option>Transport</option><option>Bank Fee</option><option>Other</option></select></label><label class="text-[11px]">Date<input id="acc-date" type="date" class="inp mt-1"></label></div>
+          <input id="acc-note" class="inp" placeholder="Description / विवरण"><button onclick="saveAccountEntry()" class="btn-gold w-full py-2 text-xs">+ Save Account Entry</button>
+        </div>
+        <div class="card-3d p-3 space-y-2"><h3 class="text-xs font-black text-[#f4c430]">Account Summary</h3><div class="grid grid-cols-2 gap-2">
+          <div class="rounded-xl bg-[#04160f] p-2"><small>Sales</small><b id="acc-sales" class="block text-sm text-[#f4c430]">Rs 0</b></div><div class="rounded-xl bg-[#04160f] p-2"><small>Other income</small><b id="acc-income" class="block text-sm">Rs 0</b></div><div class="rounded-xl bg-[#04160f] p-2"><small>Expenses</small><b id="acc-expenses" class="block text-sm text-amber-300">Rs 0</b></div><div class="rounded-xl bg-[#04160f] p-2"><small>Estimated net</small><b id="acc-net" class="block text-sm text-emerald-300">Rs 0</b></div></div>
+          <div class="text-[10px] text-emerald-200">Estimated net = sales − COGS − expenses + other income. Udhar is tracked separately.</div><div class="flex justify-between items-center"><b class="text-xs">Payment Breakdown</b><button onclick="exportAccountsCsv()" class="btn-dark px-2 py-1 text-[10px]">Export CSV</button></div><div id="acc-payments" class="space-y-1 text-[11px]"></div>
+        </div>
+        <div class="card-3d p-3 space-y-2"><h3 class="text-xs font-black text-[#f4c430]">Ledger / Entry History</h3><div id="acc-ledger" class="space-y-2"></div></div>
       </div>
 
       <div id="m-settings" class="m-panel hidden card-3d p-3.5 space-y-3"><h3 class="text-sm font-black text-[#f4c430]">Shop &amp; App Settings</h3>
@@ -550,7 +564,7 @@
     function switchMore(m){
       moreTab=m; document.querySelectorAll('.m-panel').forEach(p=>p.classList.add('hidden')); document.getElementById('m-'+m).classList.remove('hidden');
       document.querySelectorAll('.m-tab').forEach(b=>b.className = b.dataset.m===m ? 'm-tab btn-gold px-3 py-1.5 text-[11px] whitespace-nowrap' : 'm-tab btn-dark px-3 py-1.5 text-[11px] whitespace-nowrap');
-      if(m==='wireless') renderWireless(); if(m==='qrmaker') renderSticker(); if(m==='porters') renderPorters(); if(m==='reports') renderReports(); if(m==='esewa') renderEsewa(); if(m==='settings') renderShopSettings();
+      if(m==='wireless') renderWireless(); if(m==='qrmaker') renderSticker(); if(m==='porters') renderPorters(); if(m==='reports') renderReports(); if(m==='accounts') renderAccounts(); if(m==='esewa') renderEsewa(); if(m==='settings') renderShopSettings();
     }
     function switchBiz(id){ state.activeBiz=id; cat='ALL'; ordFilter='ALL'; chatCid=null; save(); render(); toast('Switched to '+biz().name); }
     function addBiz(){
@@ -937,6 +951,30 @@
       document.getElementById('stk-title').textContent=p.name; document.getElementById('stk-meta').textContent=p.sku+' | '+fmt(p.sell);
       const q=document.getElementById('stk-qr'); q.innerHTML=''; try{ new QRCode(q,{text:p.sku,width:95,height:95}); }catch(e){}
       try{ JsBarcode('#stk-bar',p.sku,{format:'CODE128',height:34,displayValue:false}); }catch(e){}
+    }
+    function saveAccountEntry(){
+      const b=biz();if(!Array.isArray(b.accounts))b.accounts=[];
+      const amount=Number(document.getElementById('acc-amount').value),type=document.getElementById('acc-type').value;
+      if(!Number.isFinite(amount)||amount<=0)return toast('Valid amount enter गर्नुहोस्');
+      const date=document.getElementById('acc-date').value||new Date().toISOString().slice(0,10);
+      b.accounts.unshift({id:'ACC-'+Date.now(),type,amount,category:document.getElementById('acc-category').value,date,note:document.getElementById('acc-note').value.trim()});
+      save();document.getElementById('acc-amount').value='';document.getElementById('acc-note').value='';renderAccounts();toast('Account entry saved');
+    }
+    function deleteAccountEntry(id){const b=biz();b.accounts=(b.accounts||[]).filter(x=>x.id!==id);save();renderAccounts();}
+    function renderAccounts(){
+      const b=biz();if(!Array.isArray(b.accounts))b.accounts=[];
+      const sales=b.orders.reduce((s,o)=>s+Number(o.total||0),0),cogs=b.orders.reduce((s,o)=>s+(o.items||[]).reduce((a,i)=>a+Number(i.buy||0)*Number(i.qty||0),0),0);
+      const expenses=b.accounts.filter(x=>x.type==='expense').reduce((s,x)=>s+Number(x.amount||0),0),income=b.accounts.filter(x=>x.type==='income').reduce((s,x)=>s+Number(x.amount||0),0);
+      document.getElementById('acc-sales').textContent=fmt(sales);document.getElementById('acc-income').textContent=fmt(income);document.getElementById('acc-expenses').textContent=fmt(expenses);document.getElementById('acc-net').textContent=fmt(sales-cogs-expenses+income);
+      const methods={};b.orders.forEach(o=>{const k=o.payment||'Other';methods[k]=(methods[k]||0)+Number(o.total||0);});
+      document.getElementById('acc-payments').innerHTML=Object.keys(methods).length?Object.entries(methods).map(([k,v])=>'<div class="flex justify-between border-b border-[#185e43] py-1"><span>'+esc(k)+'</span><b>'+fmt(v)+'</b></div>').join(''):'<div class="text-emerald-200">No sales recorded yet.</div>';
+      document.getElementById('acc-ledger').innerHTML=b.accounts.length?b.accounts.map(x=>'<div class="rounded-xl border border-[#185e43] bg-[#04160f] p-2 flex items-start gap-2"><div class="min-w-0 flex-1"><div class="flex justify-between gap-2"><b class="text-xs '+(x.type==='income'?'text-emerald-300':'text-amber-300')+'">'+esc(x.category||'Other')+'</b><b class="text-xs">'+fmt(x.amount)+'</b></div><div class="text-[10px] text-emerald-200">'+esc(x.date||'')+' · '+(x.type==='income'?'Income':'Expense')+'</div><div class="text-[11px]">'+esc(x.note||'')+'</div></div><button onclick="deleteAccountEntry(&quot;'+esc(x.id)+'&quot;)" class="text-rose-300 text-[10px] px-2">Delete</button></div>').join(''):'<div class="text-xs text-emerald-200">No account entries yet.</div>';
+      const d=document.getElementById('acc-date');if(d&&!d.value)d.value=new Date().toISOString().slice(0,10);
+    }
+    function exportAccountsCsv(){
+      const b=biz(),rows=[['Date','Type','Category','Amount','Description'],...(b.accounts||[]).map(x=>[x.date,x.type,x.category,x.amount,x.note])];
+      const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='accounts-ledger.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     function renderReports(){
       const b=biz(), rev=b.orders.reduce((s,o)=>s+o.total,0), cogs=b.orders.reduce((s,o)=>s+o.items.reduce((a,i)=>a+(i.buy||0)*i.qty,0),0);
